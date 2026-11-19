@@ -11,6 +11,11 @@ final class GlobalHotKeyMonitor {
         let action: () -> Void
     }
 
+    /// Set while Settings records a new shortcut, so the keystroke reaches
+    /// the recorder instead of firing a binding. Main thread only: the tap
+    /// runs on the main run loop.
+    static var bindingsPaused = false
+
     private(set) var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var bindings: [Binding] = []
@@ -131,6 +136,10 @@ final class GlobalHotKeyMonitor {
 
         if keyCode == UInt32(kVK_Escape), modifiers == 0, let onEscape, onEscape() {
             return nil
+        }
+
+        if GlobalHotKeyMonitor.bindingsPaused {
+            return Unmanaged.passUnretained(event)
         }
 
         for binding in bindings where binding.keyCode == keyCode && binding.modifiers == modifiers {

@@ -822,6 +822,12 @@ struct SettingsGeneralPage: View {
     private func beginRecordingShortcut(_ target: ShortcutTarget) {
         recordingTarget = target
         stopShortcutMonitorOnly()
+        // The panel is non-activating: while another app is frontmost, the
+        // click starts recording but the keystrokes still go to that app.
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.currentEvent?.window?.makeKey()
+        // Otherwise pressing a combo that is already bound fires it instead.
+        GlobalHotKeyMonitor.bindingsPaused = true
         shortcutMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             if event.keyCode == 53 {
                 self.recordingTarget = nil
@@ -851,6 +857,7 @@ struct SettingsGeneralPage: View {
     }
 
     private func stopShortcutMonitorOnly() {
+        GlobalHotKeyMonitor.bindingsPaused = false
         if let shortcutMonitor {
             NSEvent.removeMonitor(shortcutMonitor)
             self.shortcutMonitor = nil
