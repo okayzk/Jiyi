@@ -1,9 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// "Dictionary" settings subpage. Source status, the lookup behaviour and
-/// the macOS dictionary download guide. The enable switch lives on the
-/// General page's "Translation services" row.
+/// Dictionary: the switch, source status with the macOS dictionary guide,
+/// and which selections are looked up.
 struct SettingsDictionaryPage: View {
     @Binding var draft: AppConfiguration
     var save: () -> Void
@@ -14,10 +13,26 @@ struct SettingsDictionaryPage: View {
     @State private var testTask: Task<Void, Never>?
 
     var body: some View {
-        SettingsPage(maxHeight: 500) {
-            sourceSection
-            lookupSection
-            advancedSection
+        SettingsPage {
+            SettingsSection(
+                footer: L.pick(
+                    "English words and phrases up to the word limit get a dictionary entry when translating into Simplified Chinese.",
+                    "译成简体中文时，不超过词数上限的英文单词和短语会显示词典释义。"
+                )
+            ) {
+                SettingsToggleRow(
+                    title: L.pick("Look Up Words", "查词"),
+                    id: "settings.dictionary.enabled",
+                    isOn: $draft.dictionaryEnabled,
+                    onChange: save
+                )
+            }
+            Group {
+                sourceSection
+                lookupSection
+            }
+            .disabled(!draft.dictionaryEnabled)
+            .opacity(draft.dictionaryEnabled ? 1 : SettingsStyle.disabledOpacity)
         }
         .onAppear { testSystemDictionary() }
         .onDisappear { testTask?.cancel() }
@@ -27,40 +42,40 @@ struct SettingsDictionaryPage: View {
     }
 
     private var sourceSection: some View {
-        SettingsSection(title: L.pick("Sources", "来源")) {
-            SettingsRow(title: "Youdao") {
+        SettingsSection(
+            title: L.pick("Sources", "来源"),
+            footer: L.pick(
+                "Lookups are sent to Youdao; the macOS dictionary answers single words offline.",
+                "查询词会发送到有道；单个单词可由 macOS 词典离线查询。"
+            )
+        ) {
+            SettingsRow(
+                title: L.pick("Youdao", "有道"),
+                subtitle: L.pick("Online, words and phrases", "在线查询，支持单词和短语"),
+                id: "settings.dictionary.youdao"
+            ) {
                 EmptyView()
             }
             SettingsRowDivider()
             systemDictionaryRow
         }
-        .disabled(!draft.dictionaryEnabled)
-        .opacity(draft.dictionaryEnabled ? 1 : SettingsStyle.disabledOpacity)
     }
 
     private var systemDictionaryRow: some View {
         SettingsRow(
-            title: L.pick("macOS System Dictionary", "macOS 系统词典"),
-            subtitle: systemSubtitle
+            title: L.pick("macOS Dictionary", "macOS 词典"),
+            subtitle: systemSubtitle,
+            id: "settings.dictionary.system"
         ) {
-            HStack(spacing: 6) {
-                Button(L.pick("Manually Download", "手动下载")) {
+            HStack(spacing: 8) {
+                ProviderHealthIndicator(health: systemHealth)
+                Button(L.pick("Test", "测试")) {
+                    testSystemDictionary()
+                }
+                .disabled(systemHealth == .checking)
+                Button(L.pick("Install…", "安装…")) {
                     showDownloadSheet = true
                 }
-                .controlSize(.mini)
-                .font(.system(size: 11))
-
-                Button {
-                    testSystemDictionary()
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(L.pick("Test", "测试"))
-                        ProviderHealthIndicator(health: systemHealth, size: 6)
-                    }
-                    .font(.system(size: 11, weight: .medium))
-                }
-                .controlSize(.mini)
-                .disabled(systemHealth == .checking)
             }
         }
     }
@@ -74,55 +89,31 @@ struct SettingsDictionaryPage: View {
         case .reachable:
             return systemDictionaryName ?? L.pick("Installed", "已安装")
         case .unreachable:
-            return L.pick(
-                "Not installed — use Manually Download",
-                "未安装 — 请使用手动下载"
-            )
+            return L.pick("English-Chinese dictionary not installed", "未安装英汉词典")
         }
     }
 
     private var lookupSection: some View {
-        SettingsSection(title: L.pick("Lookup", "查词范围")) {
+        SettingsSection {
             SettingsToggleRow(
-                title: L.pick(
-                    "Skip translation when a definition exists",
-                    "有词典释义时不调用翻译"
-                ),
+                title: L.pick("Skip Translation When Found", "查到释义时不再翻译"),
+                id: "settings.dictionary.skipsTranslation",
                 isOn: $draft.dictionarySkipsTranslation,
                 onChange: save
             )
-        }
-        .disabled(!draft.dictionaryEnabled)
-        .opacity(draft.dictionaryEnabled ? 1 : SettingsStyle.disabledOpacity)
-    }
-
-    private var advancedSection: some View {
-        SettingsAdvancedSection(title: L.pick("Advanced", "高级")) {
-            SettingsRow(
-                title: L.pick("Max words", "最大词数")
-            ) {
-                Picker("", selection: $draft.dictionaryMaxWords) {
+            SettingsRowDivider()
+            SettingsRow(title: L.pick("Word Limit", "词数上限"), id: "settings.dictionary.maxWords") {
+                Picker(L.pick("Word Limit", "词数上限"), selection: $draft.dictionaryMaxWords) {
                     ForEach(1...4, id: \.self) { value in
                         Text("\(value)").tag(value)
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 130)
                 .labelsHidden()
-                .onChange(of: draft.dictionaryMaxWords) { _ in save() }
+                .frame(width: 140)
+                .onChange(of: draft.dictionaryMaxWords) { save() }
             }
-            SettingsRowDivider()
-            SettingsNotice(
-                text: L.pick(
-                    "Lookups are sent to Youdao.",
-                    "查询词会发送到有道。"
-                )
-            )
-            .padding(.horizontal, SettingsStyle.rowHorizontalPadding)
-            .padding(.vertical, SettingsStyle.rowVerticalPadding)
         }
-        .disabled(!draft.dictionaryEnabled)
-        .opacity(draft.dictionaryEnabled ? 1 : SettingsStyle.disabledOpacity)
     }
 
     // MARK: - System dictionary test / download guide
@@ -153,7 +144,7 @@ struct SettingsDictionaryPage: View {
                 "macOS dictionaries are managed by Dictionary.app. If the English-Chinese dictionary is missing:",
                 "macOS 词典由 Dictionary.app 管理。如果没有英汉词典："
             ))
-            .font(.system(size: 11))
+            .font(.system(size: 12))
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
 
@@ -175,7 +166,7 @@ struct SettingsDictionaryPage: View {
                     "回到这里点「测试」。"
                 ))
             }
-            .font(.system(size: 11))
+            .font(.system(size: 12))
 
             HStack {
                 Button(L.pick("Open Dictionary", "打开 Dictionary")) {
@@ -195,7 +186,7 @@ struct SettingsDictionaryPage: View {
     private func step(_ number: Int, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 7) {
             Text("\(number).")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .frame(width: 14, alignment: .trailing)
             Text(text)

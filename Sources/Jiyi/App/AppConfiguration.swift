@@ -28,16 +28,14 @@ struct APIProviderEntry: Codable, Equatable, Identifiable {
 
 struct AppConfiguration: Codable, Equatable {
     // MARK: - Translation mode
-    /// AI segment (top-level toggle). When off, the tooltip skips the AI
-    /// section entirely — both segments may be on at the same time.
+    /// Whether the AI service is on (either automatic or on demand).
     var aiEnabled: Bool
-    /// API segment (top-level toggle). When on, every enabled provider in
-    /// `apiProviders` runs in parallel and renders as a row above the AI
-    /// section.
-    var apiEnabled: Bool
-    /// Ordered list of built-in API providers + their enable state. UI
-    /// surfaces this as a draggable list in the API subpage.
+    /// Built-in API providers and whether each is on. Their order is not
+    /// used: `serviceOrder` orders every service, AI included.
     var apiProviders: [APIProviderEntry]
+    /// Every service ID (API providers and AI) in the order results appear
+    /// in the tooltip. The first available one is the main result.
+    var serviceOrder: [String]
     /// When on, an API provider that fails mid-translation triggers a
     /// fallback: every other enabled API provider not already on screen is
     /// added to the same translation. The failed row stays visible as an
@@ -80,10 +78,6 @@ struct AppConfiguration: Codable, Equatable {
     var phoneticEnabled: Bool
     var smartExplanationEnabled: Bool
     var smartExplanationExpandedByDefault: Bool
-    /// When on, the AI result renders above the API rows instead of below
-    /// them. Multi-service results read better with the strongest answer
-    /// first; off by default keeps the existing row order.
-    var aiResultFirst: Bool
 
     // MARK: - Screenshot
     /// When on (default), screenshot translation runs macOS Vision OCR
@@ -119,6 +113,19 @@ struct AppConfiguration: Codable, Equatable {
     /// translation window header and by launching the app again while it
     /// is already running.
     var hideMenuBarIcon: Bool
+    /// Base point size of the translation text in the tooltip and pinned
+    /// notes. Every other tooltip font is derived from it (see
+    /// `TooltipTypography`), so one value scales the whole window.
+    var tooltipTextSize: Double
+    /// When on, the source text starts expanded under the language pair.
+    /// Off by default: the selection is usually still visible on screen.
+    var alwaysShowSource: Bool
+    /// Whether each translation starts with the other results folded into
+    /// one "N more results" line. The fold itself is always available.
+    var foldsOtherResults: Bool
+
+    static let tooltipTextSizeRange: ClosedRange<Double> = 13...18
+    static let defaultTooltipTextSize: Double = 15
 
     static let defaultAPIProviders: [APIProviderEntry] = [
         .init(kind: .google, enabled: true),
@@ -141,6 +148,9 @@ struct AppConfiguration: Codable, Equatable {
     /// Default screenshot OCR languages — Simplified Chinese, English,
     /// Japanese. Covers the bulk of typical user input; settings lets the
     /// user add/remove from the full curated list.
+    /// API providers in their default order, then AI.
+    static let defaultServiceOrder: [String] = defaultAPIProviders.map(\.id) + [TranslationProviderID.ai.rawValue]
+
     static let defaultOCRLanguages: [String] = ["zh-Hans", "en-US", "ja-JP"]
 
     static let defaultConfig = AppConfiguration(
@@ -148,7 +158,6 @@ struct AppConfiguration: Codable, Equatable {
         // key / model. API translation works out of the box with the
         // built-in Google + Microsoft adapters, so we ship it on.
         aiEnabled: false,
-        apiEnabled: true,
         apiProviders: defaultAPIProviders,
         apiFallbackEnabled: false,
         baseURL: "http://localhost:11434/v1",
@@ -166,7 +175,6 @@ struct AppConfiguration: Codable, Equatable {
         phoneticEnabled: false,
         smartExplanationEnabled: false,
         smartExplanationExpandedByDefault: false,
-        aiResultFirst: false,
         appearanceMode: .auto,
         uiLanguage: .auto,
         cacheEnabled: true,
@@ -179,6 +187,9 @@ struct AppConfiguration: Codable, Equatable {
         pinnedNoteFollowsAcrossSpaces: false,
         launchAtLogin: false,
         hideMenuBarIcon: false,
+        tooltipTextSize: defaultTooltipTextSize,
+        alwaysShowSource: false,
+        foldsOtherResults: false,
         dictionaryEnabled: true,
         dictionarySkipsTranslation: true,
         dictionaryMaxWords: 4
@@ -188,8 +199,8 @@ struct AppConfiguration: Codable, Equatable {
 
     init(
         aiEnabled: Bool = false,
-        apiEnabled: Bool = true,
         apiProviders: [APIProviderEntry] = AppConfiguration.defaultAPIProviders,
+        serviceOrder: [String] = AppConfiguration.defaultServiceOrder,
         apiFallbackEnabled: Bool = false,
         baseURL: String,
         apiKey: String,
@@ -203,7 +214,6 @@ struct AppConfiguration: Codable, Equatable {
         phoneticEnabled: Bool = false,
         smartExplanationEnabled: Bool = false,
         smartExplanationExpandedByDefault: Bool = false,
-        aiResultFirst: Bool = false,
         appearanceMode: AppearanceMode = .auto,
         uiLanguage: UILanguage = .auto,
         cacheEnabled: Bool = true,
@@ -216,14 +226,17 @@ struct AppConfiguration: Codable, Equatable {
         pinnedNoteFollowsAcrossSpaces: Bool = false,
         launchAtLogin: Bool = false,
         hideMenuBarIcon: Bool = false,
+        tooltipTextSize: Double = AppConfiguration.defaultTooltipTextSize,
+        alwaysShowSource: Bool = false,
+        foldsOtherResults: Bool = false,
         defaultProviderIDs: [String] = AppConfiguration.defaultProviderIDs,
         dictionaryEnabled: Bool = true,
         dictionarySkipsTranslation: Bool = true,
         dictionaryMaxWords: Int = 4
     ) {
         self.aiEnabled = aiEnabled
-        self.apiEnabled = apiEnabled
         self.apiProviders = apiProviders
+        self.serviceOrder = serviceOrder
         self.apiFallbackEnabled = apiFallbackEnabled
         self.defaultProviderIDs = defaultProviderIDs
         self.baseURL = baseURL
@@ -238,7 +251,6 @@ struct AppConfiguration: Codable, Equatable {
         self.phoneticEnabled = phoneticEnabled
         self.smartExplanationEnabled = smartExplanationEnabled
         self.smartExplanationExpandedByDefault = smartExplanationExpandedByDefault
-        self.aiResultFirst = aiResultFirst
         self.appearanceMode = appearanceMode
         self.uiLanguage = uiLanguage
         self.cacheEnabled = cacheEnabled
@@ -251,6 +263,9 @@ struct AppConfiguration: Codable, Equatable {
         self.pinnedNoteFollowsAcrossSpaces = pinnedNoteFollowsAcrossSpaces
         self.launchAtLogin = launchAtLogin
         self.hideMenuBarIcon = hideMenuBarIcon
+        self.tooltipTextSize = tooltipTextSize
+        self.alwaysShowSource = alwaysShowSource
+        self.foldsOtherResults = foldsOtherResults
         self.dictionaryEnabled = dictionaryEnabled
         self.dictionarySkipsTranslation = dictionarySkipsTranslation
         self.dictionaryMaxWords = min(4, max(1, dictionaryMaxWords))
@@ -260,10 +275,17 @@ struct AppConfiguration: Codable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = AppConfiguration.defaultConfig
 
+        let legacy = try decoder.container(keyedBy: LegacyKeys.self)
         aiEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiEnabled) ?? defaults.aiEnabled
-        apiEnabled = try container.decodeIfPresent(Bool.self, forKey: .apiEnabled) ?? defaults.apiEnabled
         apiProviders = try container.decodeIfPresent([APIProviderEntry].self, forKey: .apiProviders)
             ?? defaults.apiProviders
+        // The API master switch is gone: a configuration saved with it off
+        // keeps every API provider off instead.
+        if try legacy.decodeIfPresent(Bool.self, forKey: .apiEnabled) == false {
+            for index in apiProviders.indices {
+                apiProviders[index].enabled = false
+            }
+        }
         // Healing: make sure every known built-in provider has an entry.
         // Older persisted configs (or future ones missing a newly-added
         // built-in) get topped up with defaults rather than silently losing
@@ -271,6 +293,23 @@ struct AppConfiguration: Codable, Equatable {
         let knownIDs = Set(apiProviders.map(\.id))
         for fallback in defaults.apiProviders where !knownIDs.contains(fallback.id) {
             apiProviders.append(fallback)
+        }
+        if let order = try container.decodeIfPresent([String].self, forKey: .serviceOrder) {
+            serviceOrder = order
+        } else {
+            // Before the unified order: API providers in their saved order,
+            // AI first or last as "Show AI result first" said.
+            let apiOrder = apiProviders.map(\.id)
+            let aiFirst = try legacy.decodeIfPresent(Bool.self, forKey: .aiResultFirst) ?? false
+            serviceOrder = aiFirst
+                ? [TranslationProviderID.ai.rawValue] + apiOrder
+                : apiOrder + [TranslationProviderID.ai.rawValue]
+        }
+        // Healing: every known service appears exactly once.
+        var seen = Set<String>()
+        serviceOrder = serviceOrder.filter { TranslationProviderID(rawValue: $0) != nil && seen.insert($0).inserted }
+        for id in defaults.serviceOrder where !seen.contains(id) {
+            serviceOrder.append(id)
         }
         defaultProviderIDs = try container.decodeIfPresent([String].self, forKey: .defaultProviderIDs)
             ?? defaults.defaultProviderIDs
@@ -295,7 +334,6 @@ struct AppConfiguration: Codable, Equatable {
         phoneticEnabled = try container.decodeIfPresent(Bool.self, forKey: .phoneticEnabled) ?? defaults.phoneticEnabled
         smartExplanationEnabled = try container.decodeIfPresent(Bool.self, forKey: .smartExplanationEnabled) ?? defaults.smartExplanationEnabled
         smartExplanationExpandedByDefault = try container.decodeIfPresent(Bool.self, forKey: .smartExplanationExpandedByDefault) ?? defaults.smartExplanationExpandedByDefault
-        aiResultFirst = try container.decodeIfPresent(Bool.self, forKey: .aiResultFirst) ?? defaults.aiResultFirst
         appearanceMode = try container.decodeIfPresent(AppearanceMode.self, forKey: .appearanceMode) ?? defaults.appearanceMode
         uiLanguage = try container.decodeIfPresent(UILanguage.self, forKey: .uiLanguage) ?? defaults.uiLanguage
         cacheEnabled = try container.decodeIfPresent(Bool.self, forKey: .cacheEnabled) ?? defaults.cacheEnabled
@@ -313,6 +351,16 @@ struct AppConfiguration: Codable, Equatable {
         pinnedNoteFollowsAcrossSpaces = try container.decodeIfPresent(Bool.self, forKey: .pinnedNoteFollowsAcrossSpaces) ?? defaults.pinnedNoteFollowsAcrossSpaces
         launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? defaults.launchAtLogin
         hideMenuBarIcon = try container.decodeIfPresent(Bool.self, forKey: .hideMenuBarIcon) ?? defaults.hideMenuBarIcon
+        let textSize = try container.decodeIfPresent(Double.self, forKey: .tooltipTextSize) ?? defaults.tooltipTextSize
+        tooltipTextSize = min(max(textSize, Self.tooltipTextSizeRange.lowerBound), Self.tooltipTextSizeRange.upperBound)
+        alwaysShowSource = try container.decodeIfPresent(Bool.self, forKey: .alwaysShowSource) ?? defaults.alwaysShowSource
+        foldsOtherResults = try container.decodeIfPresent(Bool.self, forKey: .foldsOtherResults) ?? defaults.foldsOtherResults
+    }
+
+    /// Keys of settings that were folded into others; read only to migrate.
+    private enum LegacyKeys: String, CodingKey {
+        case apiEnabled
+        case aiResultFirst
     }
 
     var chatCompletionsURL: URL? {
@@ -346,26 +394,27 @@ struct AppConfiguration: Codable, Equatable {
         return config
     }
 
-    /// Subset of `apiProviders` that's currently enabled AND maps to a
-    /// known built-in provider. Order preserved from settings.
-    var enabledAPIProviderKinds: [TranslationProviderID] {
-        guard apiEnabled else { return [] }
-        return apiProviders.compactMap { entry in
-            guard entry.enabled,
-                  let kind = entry.kind,
-                  kind.isRuntimeAvailable else { return nil }
-            return kind
-        }
+    /// Every service in `serviceOrder`, whether on or off.
+    var orderedServices: [TranslationProviderID] {
+        serviceOrder.compactMap(TranslationProviderID.init(rawValue:))
     }
 
-    /// Every service the user could call right now: enabled API providers
-    /// in their configured order, then AI when its top-level switch is on.
+    /// Whether a service is on: an API provider enabled and supported by
+    /// this system, or AI switched on.
+    func isServiceEnabled(_ kind: TranslationProviderID) -> Bool {
+        if kind == .ai { return aiEnabled }
+        guard kind.isRuntimeAvailable else { return false }
+        return apiProviders.contains { $0.kind == kind && $0.enabled }
+    }
+
+    /// API providers that are on, in service order.
+    var enabledAPIProviderKinds: [TranslationProviderID] {
+        orderedServices.filter { $0 != .ai && isServiceEnabled($0) }
+    }
+
+    /// Every service the user could call right now, in service order.
     var availableProviderKinds: [TranslationProviderID] {
-        var kinds = enabledAPIProviderKinds
-        if aiEnabled {
-            kinds.append(.ai)
-        }
-        return kinds
+        orderedServices.filter { isServiceEnabled($0) }
     }
 
     /// Services invoked by a new translation. Intersects the saved default

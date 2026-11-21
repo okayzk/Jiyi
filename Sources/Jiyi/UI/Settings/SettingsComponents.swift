@@ -1,58 +1,114 @@
+import AppKit
 import SwiftUI
 
-/// Shared type/spacing tokens for every settings page. Keeping these in one
-/// place is what stops rows from drifting into 11/12pt labels and 6/7/8pt
-/// vertical padding as pages are edited independently.
+/// Shared metrics for every settings pane. The window follows the system
+/// settings form: equally wide panes, groups of rows on a rounded backing,
+/// the name on the left and the control on the right.
 enum SettingsStyle {
-    static let sectionSpacing: CGFloat = 14
-    static let rowHorizontalPadding: CGFloat = 10
-    static let rowVerticalPadding: CGFloat = 9
-    static let contentHorizontalPadding: CGFloat = 14
-    static let contentVerticalPadding: CGFloat = 12
-    static let cardCornerRadius: CGFloat = 8
-    static let disabledOpacity: Double = 0.4
-    static let controlWidth: CGFloat = 170
+    static let paneWidth: CGFloat = 480
+    /// Taller panes scroll inside the window instead of growing past this.
+    static let maxPaneHeight: CGFloat = 640
+    static let pagePadding: CGFloat = 20
+    static let groupSpacing: CGFloat = 16
+    static let groupCornerRadius: CGFloat = 10
+    static let groupInset: CGFloat = 12
+    static let rowVerticalPadding: CGFloat = 8
+    static let rowMinHeight: CGFloat = 38
+    static let disabledOpacity: Double = 0.45
+    static let textFieldWidth: CGFloat = 250
+    /// Menu pickers share one width. Hugging their title broke when a pane
+    /// was laid out before its menu existed, leaving a one-letter popup.
+    static let pickerWidth: CGFloat = 170
     static let numberFieldWidth: CGFloat = 80
 
     static let sectionTitleFont = Font.system(size: 13, weight: .semibold)
-    static let rowTitleFont = Font.system(size: 13, weight: .medium)
+    static let rowTitleFont = Font.system(size: 13)
     static let rowSubtitleFont = Font.system(size: 11)
     static let bodyFont = Font.system(size: 11)
+
+    /// Kept at zero for rows inside a group: the group already insets its
+    /// rows, so a row never pads itself horizontally.
+    static let rowHorizontalPadding: CGFloat = 0
 }
 
-/// Page container shared by the General page and all subpages. Guarantees
-/// the same scroll behaviour, side padding and section rhythm everywhere.
+/// One settings pane: a column of groups that takes its natural height and
+/// only scrolls once it would be taller than `SettingsStyle.maxPaneHeight`.
+/// The measured height becomes the hosting controller's preferred size, which
+/// the tab controller turns into the window height.
 struct SettingsPage<Content: View>: View {
-    var maxHeight: CGFloat = 500
     @ViewBuilder var content: () -> Content
+    @State private var contentHeight: CGFloat = 0
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: SettingsStyle.sectionSpacing) {
+            VStack(alignment: .leading, spacing: SettingsStyle.groupSpacing) {
                 content()
             }
-            .padding(.horizontal, SettingsStyle.contentHorizontalPadding)
-            .padding(.vertical, SettingsStyle.contentVerticalPadding)
+            .padding(SettingsStyle.pagePadding)
+            .frame(width: SettingsStyle.paneWidth, alignment: .leading)
+            .readHeight { contentHeight = $0 }
         }
-        .frame(maxHeight: maxHeight)
+        .scrollIndicators(contentHeight > SettingsStyle.maxPaneHeight ? .automatic : .never)
+        .frame(
+            width: SettingsStyle.paneWidth,
+            height: min(max(contentHeight, 1), SettingsStyle.maxPaneHeight)
+        )
     }
 }
 
-/// Standard settings row: title (+ optional subtitle) on the left, any
-/// trailing control on the right. Replaces the hand-built copies of this
-/// layout that each page used to carry.
+/// Rows on one rounded backing. The title, when a group needs one to be
+/// understood, sits above the backing; the footer explains the group below it.
+struct SettingsSection<Content: View>: View {
+    var title: String? = nil
+    var footer: String? = nil
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let title {
+                Text(title)
+                    .font(SettingsStyle.sectionTitleFont)
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, SettingsStyle.groupInset)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                content()
+            }
+            .padding(.horizontal, SettingsStyle.groupInset)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: SettingsStyle.groupCornerRadius, style: .continuous)
+                    .fill(Color(nsColor: .quaternarySystemFill))
+            )
+            if let footer {
+                Text(footer)
+                    .font(SettingsStyle.rowSubtitleFont)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, SettingsStyle.groupInset)
+            }
+        }
+    }
+}
+
+/// Standard row: title (and an optional line of explanation) on the left,
+/// the control on the right. `id` becomes the control's accessibility
+/// identifier, so scripts and assistive apps find it in either language.
 struct SettingsRow<Trailing: View>: View {
     let title: String
     var subtitle: String? = nil
+    var id: String? = nil
     var dimmed: Bool = false
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 1) {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(SettingsStyle.rowTitleFont)
                     .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)
                         .font(SettingsStyle.rowSubtitleFont)
@@ -62,74 +118,82 @@ struct SettingsRow<Trailing: View>: View {
             }
             Spacer(minLength: 8)
             trailing()
+                .accessibilityID(id)
         }
-        .padding(.horizontal, SettingsStyle.rowHorizontalPadding)
         .padding(.vertical, SettingsStyle.rowVerticalPadding)
+        .frame(minHeight: SettingsStyle.rowMinHeight)
         .opacity(dimmed ? SettingsStyle.disabledOpacity : 1)
         .disabled(dimmed)
     }
 }
 
-/// The one divider inset used inside section cards.
+/// Hairline between two rows of a group.
 struct SettingsRowDivider: View {
     var body: some View {
         Divider()
-            .padding(.horizontal, SettingsStyle.rowHorizontalPadding)
     }
 }
 
-/// Bottom-of-page collapsible section. Uses a plain Button rather than
-/// `DisclosureGroup` so the chevron and content align with the section
-/// headers instead of inheriting DisclosureGroup's default indent.
-struct SettingsAdvancedSection<Content: View>: View {
+/// Switch row. The title doubles as the switch's accessibility label, so
+/// VoiceOver reads the setting's name rather than an unnamed switch.
+struct SettingsToggleRow: View {
     let title: String
-    @State private var expanded: Bool
-    @ViewBuilder var content: () -> Content
-
-    init(
-        title: String,
-        initiallyExpanded: Bool = false,
-        @ViewBuilder content: @escaping () -> Content
-    ) {
-        self.title = title
-        self._expanded = State(initialValue: initiallyExpanded)
-        self.content = content
-    }
+    var subtitle: String = ""
+    var id: String? = nil
+    @Binding var isOn: Bool
+    var onChange: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    expanded.toggle()
+        SettingsRow(title: title, subtitle: subtitle.isEmpty ? nil : subtitle, id: id) {
+            Toggle(title, isOn: $isOn)
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .onChange(of: isOn) {
+                    onChange()
                 }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(expanded ? 90 : 0))
-                    Text(title)
-                        .font(SettingsStyle.sectionTitleFont)
-                        .foregroundStyle(.primary.opacity(0.85))
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.leading, 4)
-
-            if expanded {
-                VStack(spacing: 0) {
-                    content()
-                }
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
         }
     }
 }
 
-/// Info / warning copy used at the bottom of subpages. Replaces the three
-/// different footnote and banner implementations pages used to carry.
+/// Text field row, the field on the right like every other control.
+struct SettingsTextRow: View {
+    let title: String
+    @Binding var text: String
+    let placeholder: String
+    var id: String? = nil
+    var onChange: () -> Void = {}
+
+    var body: some View {
+        SettingsRow(title: title, id: id) {
+            TextField(title, text: $text, prompt: Text(placeholder))
+                .textFieldStyle(.roundedBorder)
+                .labelsHidden()
+                .frame(width: SettingsStyle.textFieldWidth)
+                .onChange(of: text) { onChange() }
+        }
+    }
+}
+
+/// SecureField variant of `SettingsTextRow`.
+struct SettingsSecureRow: View {
+    let title: String
+    @Binding var text: String
+    let placeholder: String
+    var id: String? = nil
+    var onChange: () -> Void = {}
+
+    var body: some View {
+        SettingsRow(title: title, id: id) {
+            SecureField(title, text: $text, prompt: Text(placeholder))
+                .textFieldStyle(.roundedBorder)
+                .labelsHidden()
+                .frame(width: SettingsStyle.textFieldWidth)
+                .onChange(of: text) { onChange() }
+        }
+    }
+}
+
+/// Note under a group (`.info`) or a highlighted warning (`.warning`).
 struct SettingsNotice: View {
     enum Style {
         case info
@@ -143,75 +207,50 @@ struct SettingsNotice: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: style == .warning ? "exclamationmark.triangle.fill" : "info.circle")
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(style == .warning ? Color.orange : Color.secondary)
                 .padding(.top, 1)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 if let title {
                     Text(title)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.primary)
                 }
                 Text(text)
                     .font(SettingsStyle.bodyFont)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, style == .warning ? 10 : 4)
-        .padding(.vertical, style == .warning ? 8 : 0)
-        .background(
-            Group {
-                if style == .warning {
-                    RoundedRectangle(cornerRadius: SettingsStyle.cardCornerRadius, style: .continuous)
-                        .fill(Color.orange.opacity(0.08))
-                }
+        .padding(.horizontal, SettingsStyle.groupInset)
+        .padding(.vertical, style == .warning ? 10 : 0)
+        .background {
+            if style == .warning {
+                RoundedRectangle(cornerRadius: SettingsStyle.groupCornerRadius, style: .continuous)
+                    .fill(Color.orange.opacity(0.10))
             }
-        )
-        .overlay(
-            Group {
-                if style == .warning {
-                    RoundedRectangle(cornerRadius: SettingsStyle.cardCornerRadius, style: .continuous)
-                        .stroke(Color.orange.opacity(0.25), lineWidth: 0.5)
-                }
-            }
-        )
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// Section header + rows used by every settings page. Rows sit directly
-/// on the window's single glass surface (same as the translation tooltip)
-/// and are separated by inset rules instead of an extra card layer.
-struct SettingsSection<Content: View>: View {
-    let title: String
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(SettingsStyle.sectionTitleFont)
-                .foregroundStyle(.primary.opacity(0.85))
-                .padding(.leading, 4)
-            VStack(spacing: 0) {
-                content()
-            }
-        }
-    }
-}
-
-/// Small reachability dot used next to service names and the AI Test
-/// button. Green = reachable, red = unavailable, orange = probing, gray =
-/// not checked yet.
+/// Small reachability dot used next to service names and Test buttons.
+/// Green = reachable, red = unavailable, orange = probing, gray = not
+/// checked yet.
 struct ProviderHealthIndicator: View {
     let health: ProviderHealth
-    var size: CGFloat = 6
+    var size: CGFloat = 7
 
     var body: some View {
         Circle()
             .fill(color)
             .frame(width: size, height: size)
             .help(helpText)
-            .accessibilityLabel(Text(helpText))
+            .accessibilityElement()
+            .accessibilityLabel(Text(L.pick("Status", "状态")))
+            .accessibilityValue(Text(helpText))
     }
 
     private var color: Color {
@@ -237,110 +276,40 @@ struct ProviderHealthIndicator: View {
     }
 }
 
-/// Two-line toggle row used for feature switches (audio playback, smart
-/// explanation, etc).
-struct SettingsToggleRow: View {
-    let title: String
-    var subtitle: String = ""
-    @Binding var isOn: Bool
-    var onChange: () -> Void = {}
-
-    var body: some View {
-        SettingsRow(title: title, subtitle: subtitle.isEmpty ? nil : subtitle) {
-            Toggle("", isOn: $isOn)
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .labelsHidden()
-                .onChange(of: isOn) { _ in
-                    onChange()
-                }
-        }
-    }
-}
-
-/// Permission status row (Accessibility / Screen Recording). Shows a
-/// coloured dot + free-form requirement label and an open-system-settings
-/// button. Status is polled by the page, so there's no manual refresh.
+/// Permission status row (Accessibility / Screen Recording). Granted shows
+/// a check; missing offers the System Settings pane. Status is polled by
+/// the page, so there is no manual refresh.
 struct SettingsPermissionRow: View {
     let title: String
     let requirement: String
     let granted: Bool
+    var id: String? = nil
     var openSettings: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(SettingsStyle.rowTitleFont)
-                    .foregroundStyle(.primary)
-                HStack(spacing: 4) {
-                    Circle()
-                        .fill(granted ? Color.green : Color.orange)
-                        .frame(width: 6, height: 6)
-                    Text(L.pick(
-                        "\(requirement) · \(granted ? "Granted" : "Not granted")",
-                        "\(requirement) · \(granted ? "已授权" : "未授权")"
-                    ))
-                    .font(SettingsStyle.rowSubtitleFont)
+        SettingsRow(title: title, subtitle: requirement, id: id) {
+            if granted {
+                Label(L.pick("Granted", "已授权"), systemImage: "checkmark.circle.fill")
+                    .labelStyle(.titleAndIcon)
+                    .font(.system(size: 12))
                     .foregroundStyle(.secondary)
-                }
+                    .symbolRenderingMode(.multicolor)
+            } else {
+                Button(L.pick("Open System Settings", "打开系统设置"), action: openSettings)
             }
-            Spacer(minLength: 4)
-            Button(action: openSettings) {
-                Image(systemName: "gear")
-                    .font(.system(size: 11, weight: .semibold))
-                    .frame(width: 20, height: 20)
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
-            .help(L.pick("Open System Settings", "打开系统设置"))
         }
-        .padding(.horizontal, SettingsStyle.rowHorizontalPadding)
-        .padding(.vertical, SettingsStyle.rowVerticalPadding)
     }
 }
 
-/// Labelled text field with the secondary-coloured caption layout used
-/// throughout the settings panel.
-struct SettingsTextRow: View {
-    let title: String
-    @Binding var text: String
-    let placeholder: String
-    var onChange: () -> Void = {}
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(SettingsStyle.rowTitleFont)
-                .foregroundStyle(.primary)
-            TextField(placeholder, text: $text)
-                .textFieldStyle(.roundedBorder)
-                .controlSize(.small)
-                .onChange(of: text) { _ in onChange() }
+extension View {
+    /// Stable identifier for scripts and assistive apps; nil leaves the view
+    /// untouched instead of giving it an empty identifier.
+    @ViewBuilder
+    func accessibilityID(_ id: String?) -> some View {
+        if let id {
+            accessibilityIdentifier(id)
+        } else {
+            self
         }
-        .padding(.horizontal, SettingsStyle.rowHorizontalPadding)
-        .padding(.vertical, SettingsStyle.rowVerticalPadding)
-    }
-}
-
-/// SecureField variant of `SettingsTextRow`.
-struct SettingsSecureRow: View {
-    let title: String
-    @Binding var text: String
-    let placeholder: String
-    var onChange: () -> Void = {}
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(SettingsStyle.rowTitleFont)
-                .foregroundStyle(.primary)
-            SecureField(placeholder, text: $text)
-                .textFieldStyle(.roundedBorder)
-                .controlSize(.small)
-                .onChange(of: text) { _ in onChange() }
-        }
-        .padding(.horizontal, SettingsStyle.rowHorizontalPadding)
-        .padding(.vertical, SettingsStyle.rowVerticalPadding)
     }
 }

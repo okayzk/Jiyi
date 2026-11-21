@@ -14,17 +14,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.translateText(sourceText, bypassCache: true)
         },
         onOpenSettings: { [weak self] in
-            self?.statusBarController.openSettings()
+            self?.openSettings()
         },
         onSubmitInput: { [weak self] text in
-            self?.translateText(text, bypassCache: false, sourceEditable: true)
+            self?.translateText(text, bypassCache: false, preservesLineBreaks: true)
         }
     )
-    private lazy var statusBarController: StatusBarController = StatusBarController(
-        settingsStore: settingsStore,
-        onQuit: {
-            NSApp.terminate(nil)
-        }
+    private lazy var settingsWindowController = SettingsWindowController(
+        store: settingsStore,
+        onQuit: { NSApp.terminate(nil) }
+    )
+    private lazy var statusBarController = StatusBarController(
+        configuration: { [weak self] in self?.settingsStore.configuration ?? .defaultConfig },
+        actions: StatusBarController.Actions(
+            translateSelection: { [weak self] in self?.translateSelection() },
+            translateScreenshot: { [weak self] in self?.translateScreenshot() },
+            typeToTranslate: { [weak self] in self?.panelController.showInput(anchor: .mouse) },
+            openSettings: { [weak self] in self?.openSettings() },
+            checkForUpdates: { Updater.shared.checkNow() },
+            quit: { NSApp.terminate(nil) }
+        )
     )
     private let screenshotProvider = ScreenshotProvider()
     private let hotKeyMonitor = GlobalHotKeyMonitor()
@@ -76,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .dropFirst()
             .sink { [weak self] configuration in
                 L.override = configuration.uiLanguage
+                self?.configureMainMenu()
                 self?.configureHotKeys(configuration)
                 self?.ensureHotKeyMonitorRunning()
                 self?.applyAppearance(configuration.appearanceMode)
@@ -94,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// reachable when the menu bar icon is hidden.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         AppLogger.log("applicationShouldHandleReopen -> open settings")
-        statusBarController.openSettings()
+        openSettings()
         return true
     }
 
@@ -137,18 +147,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if configuration.aiEnabled {
             OpenAICompatibleClient.prewarm(configuration: configuration)
         }
-        if configuration.apiEnabled {
-            for kind in configuration.enabledAPIProviderKinds {
-                switch kind {
-                case .google:
-                    GoogleProvider.prewarm()
-                case .microsoft:
-                    MicrosoftProvider.prewarm()
-                case .deepl:
-                    DeepLProvider.prewarm()
-                case .system, .ai:
-                    break
-                }
+        for kind in configuration.enabledAPIProviderKinds {
+            switch kind {
+            case .google:
+                GoogleProvider.prewarm()
+            case .microsoft:
+                MicrosoftProvider.prewarm()
+            case .deepl:
+                DeepLProvider.prewarm()
+            case .system, .ai:
+                break
             }
         }
         if configuration.screenshotUseVisionOCR {
@@ -394,27 +402,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Translate text we already hold — the header refresh (bypassing the
     /// cache), the manual-entry editor, and external URL-scheme callers.
     /// The first two already have the panel on screen; `showPanel` covers
-    /// the third by anchoring a fresh tooltip at the mouse. `sourceEditable`
-    /// defaults to the current state's flag so the header refresh keeps the
-    /// original visible for a manual translation and never turns a selection
-    /// result into an editable one.
+    /// the third by anchoring a fresh tooltip at the mouse. `preservesLineBreaks`
+    /// defaults to the current state's flag, so a refresh treats the text the
+    /// way the first translation did.
     private func translateText(
         _ text: String,
         bypassCache: Bool,
         showPanel: Bool = false,
-        sourceEditable: Bool? = nil
+        preservesLineBreaks: Bool? = nil
     ) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        let editable = sourceEditable ?? viewModel.state.isSourceEditable
-        AppLogger.log("translateText invoked length=\(trimmed.count) bypassCache=\(bypassCache) showPanel=\(showPanel) editable=\(editable)")
+        let keepsLines = preservesLineBreaks ?? viewModel.state.preservesLineBreaks
+        AppLogger.log("translateText invoked length=\(trimmed.count) bypassCache=\(bypassCache) showPanel=\(showPanel) keepsLines=\(keepsLines)")
         currentTranslationTask?.cancel()
         currentScreenshotTask?.cancel()
         let task = Task { [weak self] in
             guard let self else { return }
             TranslationStats.shared.recordTranslation()
             let selection = SelectedText(text: trimmed, anchorRect: nil)
-            self.viewModel.beginTextTranslation(source: trimmed, sourceEditable: editable)
+            self.viewModel.beginTextTranslation(source: trimmed, preservesLineBreaks: keepsLines)
             if showPanel {
                 // External entry points (e.g. the PopClip extension) have no
                 // tooltip on screen yet; anchor it at the mouse, which is
@@ -424,7 +431,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await self.viewModel.translateSelection(
                 selection,
                 bypassCache: bypassCache,
-                sourceEditable: editable
+                preservesLineBreaks: keepsLines
             )
         }
         currentTranslationTask = task
@@ -464,7 +471,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "translate":
             let text = components.queryItems?.first(where: { $0.name == "text" })?.value ?? ""
             AppLogger.log("jiyi://translate received length=\(text.count)")
-            translateText(text, bypassCache: false, showPanel: true, sourceEditable: false)
+            translateText(text, bypassCache: false, showPanel: true, preservesLineBreaks: false)
         default:
             AppLogger.log("unhandled Jiyi url route=\(route)")
         }
@@ -502,7 +509,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.set(version, forKey: key)
         AppLogger.log("accessibility missing on launch, prompting (version=\(version))")
         PermissionChecker.requestAccessibility()
-        statusBarController.openSettings()
+        settingsWindowController.show(.shortcuts)
     }
 
     /// Attempt to bring up the global hotkey tap. Silent — if it fails
@@ -537,11 +544,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         accessibilityWatchTimer = timer
     }
 
+    @objc private func openSettingsFromMenu(_ sender: Any?) {
+        openSettings()
+    }
+
+    private func openSettings() {
+        settingsWindowController.show()
+    }
+
     private func configureMainMenu() {
         let mainMenu = NSMenu()
 
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu(title: Branding.appName)
+        let settingsItem = NSMenuItem(
+            title: L.pick("Settings…", "设置…"),
+            action: #selector(openSettingsFromMenu(_:)),
+            keyEquivalent: ","
+        )
+        settingsItem.target = self
+        appMenu.addItem(settingsItem)
+        appMenu.addItem(
+            withTitle: L.pick("Close Window", "关闭窗口"),
+            action: #selector(NSWindow.performClose(_:)),
+            keyEquivalent: "w"
+        )
+        appMenu.addItem(.separator())
         appMenu.addItem(
             withTitle: L.pick("Quit \(Branding.appName)", "退出 \(Branding.appName)"),
             action: #selector(NSApplication.terminate(_:)),

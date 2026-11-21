@@ -75,6 +75,29 @@ struct KeyboardShortcutConfig: Codable, Equatable {
         return prefix + key.uppercased()
     }
 
+    /// The shortcut as an `NSMenuItem` key equivalent, so menus show the
+    /// hotkey the user configured. nil for keys a menu can't display.
+    var menuKeyEquivalent: String? {
+        switch Int(keyCode) {
+        case kVK_Space: return " "
+        case kVK_Return: return "\r"
+        case kVK_Tab: return "\t"
+        case kVK_Escape: return "\u{1b}"
+        default:
+            let key = KeyboardShortcutConfig.keyName(for: keyCode)
+            return key.count == 1 ? key.lowercased() : nil
+        }
+    }
+
+    var menuModifierMask: NSEvent.ModifierFlags {
+        var flags: NSEvent.ModifierFlags = []
+        if modifiers & UInt32(cmdKey) != 0 { flags.insert(.command) }
+        if modifiers & UInt32(optionKey) != 0 { flags.insert(.option) }
+        if modifiers & UInt32(controlKey) != 0 { flags.insert(.control) }
+        if modifiers & UInt32(shiftKey) != 0 { flags.insert(.shift) }
+        return flags
+    }
+
     static func keyName(for keyCode: UInt32, fallback: String? = nil) -> String {
         if let mapped = keyNameMap[keyCode] {
             return mapped

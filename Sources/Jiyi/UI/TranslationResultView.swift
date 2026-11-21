@@ -1,237 +1,281 @@
 import AppKit
 import SwiftUI
 
-/// Tooltip body — renders either:
-///   - the two-segment text layout (API rows on top, AI section below),
-///   - the screenshot result (single AI block, like before),
-///   - the global failure / idle / empty-state messages.
+/// Tooltip body, shared by the live tooltip and pinned notes:
+///   - header: language pair, the Original toggle, and refresh / pin /
+///     settings (plus close on a note),
+///   - the original (when shown), clickable to edit and re-translate,
+///   - the dictionary card, then the main result large and the other
+///     services' results compact underneath, or the screenshot result.
 ///
-/// All sizing flows from `readSize` upward into `FloatingPanelController`,
-/// which mirrors the SwiftUI fitting height into the NSPanel frame.
+/// All sizing flows from `readSize` up into the panel controller, which
+/// mirrors the SwiftUI fitting size into the NSPanel frame.
 struct TranslationResultView: View {
     @ObservedObject var viewModel: TranslatorViewModel
-    /// Drives the maximum content height. Owned and updated by
-    /// `FloatingPanelController` so the tooltip can never overflow the
-    /// current screen, and so dragging to a position with more room
-    /// dismisses the scroll bar automatically.
+    /// Caps the scrollable content height so the window never leaves the
+    /// screen; owned and updated by the panel controller.
     @ObservedObject var layout: TooltipLayout
     var onClose: () -> Void
     var onContentSizeChange: (CGSize) -> Void = { _ in }
-    /// Invoked when the user taps the "cached" indicator (header refresh).
-    /// Receives the source text that should be re-translated.
+    /// Re-translates the given source, bypassing the cache.
     var onRefresh: (String) -> Void = { _ in }
-    /// Invoked when the user clicks the empty-state "Open settings" CTA.
-    /// Wired up by the panel controller so a tooltip-driven settings open
-    /// can dismiss the tooltip first.
     var onOpenSettings: () -> Void = {}
-    /// Invoked with the typed text when the user submits the manual-entry
-    /// editor (Return or the Translate button).
+    /// Called with the typed text when the editor is submitted.
     var onSubmitInput: (String) -> Void = { _ in }
-    /// Invoked when the user clicks the source block of a finished manual
-    /// translation, to reopen the editor with the original text.
+    /// Called when the original is clicked, to reopen it in the editor.
     var onEditSource: (String, TextSegments) -> Void = { _, _ in }
-    /// Pinned-note mode swaps the pin action for unpin and draws the accent
-    /// border so a sticky note stays visually distinct from the live
-    /// tooltip.
+    /// Pinned notes swap Pin for Unpin, add Close, and get an accent edge.
     var isPinnedNote: Bool = false
-    var onUnpin: (() -> Void)? = nil
-    var surfaceBorder: AdaptiveGlassSurface.Border = .subtle
+    var onPin: () -> Void = {}
+    var onUnpin: () -> Void = {}
+    /// Called when the visible chrome changes size, including every frame of
+    /// a disclosure animation, so the window can recompute its shadow.
+    var onSurfaceChange: () -> Void = {}
 
-    @State private var descriptionExpanded: Bool = false
-    @State private var lastSeenSourceForExpansion: String = ""
-    /// Provider rows the user has temporarily hidden. Purely a view state:
-    /// collapsing never cancels a request or triggers a new one.
-    @State private var collapsedProviders: Set<TranslationProviderID> = []
-    @State private var lastSeenTranslationGeneration: Int = 0
+    @State private var descriptionExpanded = false
+    @State private var lastSeenSourceForExpansion = ""
+    @State private var sourceExpanded = false
+    @State private var othersExpanded = true
+    @State private var lastSeenTranslationGeneration = 0
     @FocusState private var inputFocused: Bool
 
-    private let cornerRadius: CGFloat = 10
-
-    /// Insets applied to the tooltip's inner VStack — same values are
-    /// negated and re-applied to the header's drag handle so it can
-    /// bleed edge-to-edge for a larger hit area without changing the
-    /// visual layout. Keep these in sync by referring to the constants
-    /// rather than retyping the numbers.
-    private enum ContentInset {
-        static let horizontal: CGFloat = 11
-        static let top: CGFloat = 8
-        static let bottom: CGFloat = 7
+    private var typography: TooltipTypography {
+        TooltipTypography(base: CGFloat(viewModel.configuration.tooltipTextSize))
     }
 
-    /// How far the drag handle extends below the header's visual frame.
-    /// Bleeds into the VStack's `headerToContentSpacing` (6pt) plus a
-    /// small overlap into the first content row's top — a deliberate
-    /// design choice for a fatter hit target, not a coupling with any
-    /// specific layout constant.
-    private let dragHandleBottomBleed: CGFloat = 8
+    private var isInput: Bool {
+        if case .input = viewModel.state { return true }
+        return false
+    }
+
+    private let horizontalInset: CGFloat = 16
+    /// Text in an `NSTextView` starts this far in; the original and the
+    /// placeholder match it so text doesn't shift when the editor opens.
+    private let editorTextInset: CGFloat = 5
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            tooltipChrome(descriptionExpanded: descriptionExpanded, includeSurface: true)
+            chrome(descriptionExpanded: descriptionExpanded, sourceExpanded: sourceExpanded,
+                   othersExpanded: othersExpanded, isVisible: true)
 
-            if hasRenderableDescription {
-                tooltipChrome(descriptionExpanded: true, includeSurface: false)
+            // An invisible copy with everything expanded keeps the window at
+            // the expanded size while only the visible chrome animates, so
+            // the NSPanel never has to follow a disclosure frame by frame.
+            if hasDisclosure {
+                chrome(descriptionExpanded: true, sourceExpanded: true, othersExpanded: true, isVisible: false)
                     .opacity(0)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
         }
-        // Keep the window sized to the expanded content while only the visible
-        // SwiftUI chrome changes height. That removes the janky cross-process
-        // feedback loop where an NSPanel resize tries to follow every frame of
-        // the disclosure animation.
         .fixedSize(horizontal: false, vertical: true)
         .readSize(onContentSizeChange)
+        .environment(\.tooltipTypography, typography)
+        .onAppear {
+            sourceExpanded = viewModel.configuration.alwaysShowSource
+            othersExpanded = !viewModel.configuration.foldsOtherResults
+        }
         .onReceive(viewModel.$state) { state in
             syncExpansion(for: state)
         }
         .onReceive(viewModel.$translationGeneration) { generation in
             guard generation != lastSeenTranslationGeneration else { return }
             lastSeenTranslationGeneration = generation
-            collapsedProviders.removeAll()
+            sourceExpanded = viewModel.configuration.alwaysShowSource
+            othersExpanded = !viewModel.configuration.foldsOtherResults
         }
     }
 
-    private func tooltipChrome(descriptionExpanded expanded: Bool, includeSurface: Bool) -> some View {
-        let stack = tooltipStack(descriptionExpanded: expanded)
-        return Group {
-            if includeSurface {
-                stack.modifier(AdaptiveGlassSurface(cornerRadius: cornerRadius, border: surfaceBorder))
-            } else {
-                stack
-            }
-        }
-        .padding(5)
-    }
-
-    private func tooltipStack(descriptionExpanded expanded: Bool) -> some View {
-        // Wrap the stack in a ScrollView whose height tops out at
-        // `layout.maxContentHeight`. SwiftUI sizes the ScrollView to its
-        // content's natural height when content fits, only engaging the
-        // scroll bar (and capping height) when natural > max. The view
-        // therefore stays scroll-free for short translations and only
-        // shows a scroll bar when the panel literally can't fit the
-        // content within the available screen space.
-        //
-        // The inner `header` is the drag handle (see WindowDragHandle in
-        // tooltipHeader) — keeping it inside the scroll area means the
-        // user can grab it from the top edge even when content scrolls,
-        // matching native macOS behaviour (toolbar pinned at top).
+    private func chrome(
+        descriptionExpanded expanded: Bool,
+        sourceExpanded showSource: Bool,
+        othersExpanded showOthers: Bool,
+        isVisible: Bool
+    ) -> some View {
+        // The scroll view takes the content's natural height and only
+        // scrolls once that exceeds the room left on screen.
         ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                header
-                content(descriptionExpanded: expanded)
+            VStack(alignment: .leading, spacing: 10) {
+                header(sourceExpanded: showSource)
+                sourceArea(sourceExpanded: showSource, isVisible: isVisible)
+                // A result and the same result under its editor take the same
+                // place in the tree, so opening or folding the original only
+                // animates the box while the result slides.
+                if let shown = shownResult {
+                    textContent(shown.segments, descriptionExpanded: expanded,
+                                othersExpanded: showOthers, interactive: shown.interactive)
+                } else {
+                    content()
+                }
             }
-            .padding(.horizontal, ContentInset.horizontal)
-            .padding(.top, ContentInset.top)
-            .padding(.bottom, ContentInset.bottom)
+            .padding(.horizontal, horizontalInset)
+            .padding(.top, 10)
+            .padding(.bottom, isInput ? 10 : 14)
             .frame(width: preferredTooltipWidth, alignment: .leading)
         }
         .frame(maxHeight: layout.maxContentHeight)
         .fixedSize(horizontal: true, vertical: true)
+        .modifier(TooltipSurface(accentBorder: isPinnedNote))
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
+            if isVisible { onSurfaceChange() }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(isPinnedNote ? L.pick("Translation note", "翻译便签") : L.pick("Translation", "翻译"))
+        .accessibilityIdentifier(isPinnedNote ? "tooltip.note" : "tooltip")
     }
 
-    /// Two-tier tooltip width — see `TooltipSizing` for the rule and why.
-    /// Pinned notes reuse this view, so a wide live tooltip remains wide
-    /// once pinned.
-    /// In input mode the width follows the typed text with the same rule,
-    /// so the panel doesn't jump when the result replaces the editor.
+    /// The result on screen: the translation itself, or, while its original
+    /// is being edited, the same translation shown read-only underneath.
+    private var shownResult: (segments: TextSegments, interactive: Bool)? {
+        switch viewModel.state {
+        case .text(let segments):
+            return (segments, true)
+        case .input:
+            guard let previous = viewModel.inputPrevious, previous.hasAnyContent else { return nil }
+            return (previous, false)
+        default:
+            return nil
+        }
+    }
+
+    /// The original's box: the editor while editing (or typing fresh text),
+    /// the read-only original when shown, nothing when folded.
+    @ViewBuilder
+    private func sourceArea(sourceExpanded showSource: Bool, isVisible: Bool) -> some View {
+        // Grows in place from its top edge; sliding in from above would sweep
+        // it across the header.
+        let transition: AnyTransition = .opacity.combined(with: .scale(scale: 0.97, anchor: .top))
+        if isInput {
+            inputBox(isVisible: isVisible)
+                .transition(transition)
+        } else if showSource, case .text(let segments) = viewModel.state, !segments.source.isEmpty {
+            sourceBlock(segments)
+                .transition(transition)
+        }
+    }
+
+    private var hasDisclosure: Bool {
+        hasRenderableDescription || canToggleSource || hasOtherResults
+    }
+
+    /// Two-tier width, see `TooltipSizing`. Every state of one translation
+    /// (loading, dictionary lookup, results, editing) uses the same rule, so
+    /// the window keeps its width and its side of the anchor.
     private var preferredTooltipWidth: CGFloat {
-        if case .input = viewModel.state {
-            return TooltipSizing.preferredWidth(forSource: viewModel.inputDraft)
-        }
-        return TooltipSizing.preferredWidth(
-            forSource: viewModel.state.sourceText,
-            hasDictionary: hasDictionarySegment
-        )
-    }
-
-    /// True while a dictionary card is loading or showing. Loading counts
-    /// too: the panel must not resize when the lookup lands.
-    private var hasDictionarySegment: Bool {
-        guard case .text(let segments) = viewModel.state,
-              let dictionary = segments.dictionary else { return false }
-        switch dictionary.state {
-        case .loading, .success:
-            return true
-        }
+        let source = isInput ? viewModel.inputDraft : viewModel.state.sourceText
+        return TooltipSizing.preferredWidth(forSource: source, typography: typography)
     }
 
     // MARK: - Header
 
-    private var header: some View {
-        HStack(spacing: 6) {
+    /// The whole strip drags the window; its buttons sit above the handle.
+    private func header(sourceExpanded showSource: Bool) -> some View {
+        HStack(spacing: 8) {
             Text(headerTitle)
-                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .font(typography.label)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-
-            Spacer(minLength: 8)
-
-            // Header-level refresh: only visible when at least one segment
-            // was served from cache. Re-translates from scratch and bypasses
-            // the cache for every segment.
-            if anyFromCache {
-                headerIconButton(
-                    "arrow.clockwise",
-                    help: L.pick("Refresh (bypass cache)", "重新翻译（绕过缓存）")
-                ) {
-                    onRefresh(viewModel.state.sourceText)
-                }
+                .accessibilityAddTraits(.isHeader)
+            if canToggleSource {
+                sourceToggle(expanded: isSourceOpen(showSource))
             }
-
-            if isPinnedNote {
-                if let onUnpin {
-                    headerIconButton(
-                        "pin.slash",
-                        help: L.pick("Unpin (return to tooltip)", "取消置顶（回到翻译浮窗）")
-                    ) {
-                        onUnpin()
+            Spacer(minLength: 8)
+            HStack(spacing: 0) {
+                if anyFromCache {
+                    headerButton("arrow.clockwise", label: L.pick("Translate Again", "重新翻译"), id: "tooltip.refresh") {
+                        onRefresh(viewModel.state.sourceText)
                     }
                 }
-            } else if canPin {
-                headerIconButton(
-                    "pin",
-                    help: L.pick("Pin as note", "固定为便签"),
-                    rotation: -30
-                ) {
-                    viewModel.pinned = true
+                if isPinnedNote {
+                    headerButton("pin.slash", label: L.pick("Unpin", "取消固定"), id: "tooltip.unpin", action: onUnpin)
+                } else if canPin {
+                    headerButton("pin", label: L.pick("Pin as Note", "固定为便签"), id: "tooltip.pin", action: onPin)
+                }
+                headerButton("gearshape", label: L.pick("Settings", "设置"), id: "tooltip.settings", action: onOpenSettings)
+                if isPinnedNote {
+                    headerButton("xmark", label: L.pick("Close", "关闭"), id: "tooltip.close", action: onClose)
                 }
             }
-
-            headerIconButton(
-                "gearshape",
-                help: L.pick("Settings", "设置")
-            ) {
-                onOpenSettings()
-            }
-
-            headerIconButton("xmark", help: L.pick("Close", "关闭")) {
-                onClose()
-            }
+            .padding(.trailing, -6)
         }
-        // The whole header strip — model name, status dot, spacer — is a
-        // drag handle for the floating panel. Buttons inside (refresh /
-        // pin / close) keep their own click handling because they sit
-        // *above* the background drag-initiator. Cursor turns into an
-        // open hand on hover so users discover the affordance.
-        //
-        // Negative padding on the background lets the drag handle's
-        // AppKit view occupy a hit area BIGGER than the header's visual
-        // frame, without changing the header's own layout. The bleed
-        // values mirror the tooltip's own insets so the drag handle
-        // stretches edge-to-edge of the visible tooltip surface; the
-        // bottom bleed pushes into the VStack spacing for a fatter
-        // grab target. Content children have their own hit handling
-        // and sit ABOVE this background, so the extra hit area never
-        // steals clicks.
+        .frame(minHeight: 24)
         .background(
             WindowDragHandle()
-                .padding(.top, -ContentInset.top)
-                .padding(.bottom, -dragHandleBottomBleed)
-                .padding(.horizontal, -ContentInset.horizontal)
+                .padding(.top, -10)
+                .padding(.bottom, -6)
+                .padding(.horizontal, -horizontalInset)
         )
+    }
+
+    /// Disclosure for the original: points right while folded, down while
+    /// open, like every disclosure on the Mac. Folding it while editing
+    /// leaves the editor without translating and folds the original too.
+    private func sourceToggle(expanded: Bool) -> some View {
+        Button {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
+                if case .input = viewModel.state {
+                    sourceExpanded = false
+                    viewModel.cancelSourceEditing()
+                } else {
+                    sourceExpanded.toggle()
+                }
+            }
+        } label: {
+            HStack(spacing: 3) {
+                Text(L.pick("Original", "原文"))
+                Image(systemName: "chevron.right")
+                    .font(.system(size: typography.iconSize - 2, weight: .bold))
+                    .rotationEffect(.degrees(expanded ? 90 : 0))
+            }
+            .font(typography.label)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(Color.primary.opacity(0.07)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(expanded ? L.pick("Hide the original", "收起原文") : L.pick("Show the original", "显示原文"))
+        .accessibilityLabel(L.pick("Original", "原文"))
+        .accessibilityValue(expanded ? L.pick("Shown", "已显示") : L.pick("Hidden", "已收起"))
+        .accessibilityIdentifier("tooltip.sourceToggle")
+    }
+
+    private func headerButton(
+        _ systemName: String,
+        label: String,
+        id: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: typography.iconSize + 1, weight: .medium))
+        }
+        .buttonStyle(TooltipIconButtonStyle())
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+
+    /// The toggle shows on a text result, and while editing that result's
+    /// original (not in a fresh "type to translate" editor).
+    private var canToggleSource: Bool {
+        switch viewModel.state {
+        case .text(let segments):
+            return !segments.source.isEmpty
+        case .input:
+            return viewModel.inputPrevious != nil
+        default:
+            return false
+        }
+    }
+
+    /// Whether the original is open: always while editing it, otherwise as
+    /// "Always Show Original" left it.
+    private func isSourceOpen(_ showSource: Bool) -> Bool {
+        if case .input = viewModel.state { return true }
+        return showSource
     }
 
     private var headerTitle: String {
@@ -243,36 +287,44 @@ struct TranslationResultView: View {
         case .text(let segments):
             return segments.languagePairLabel ?? Branding.appName
         case .input:
-            if viewModel.inputPrevious != nil {
-                return L.pick("Edit original", "编辑原文")
-            }
-            return L.pick("Type to translate", "输入翻译")
+            return viewModel.inputPrevious?.languagePairLabel ?? L.pick("Type to Translate", "输入翻译")
         case .idle, .failure:
             return Branding.appName
         }
     }
 
-    /// Header controls match the language label beside them: same 11 pt
-    /// medium rounded text size, same secondary tint. They sit on the
-    /// tooltip's glass surface and were too faint as 10 pt tertiary
-    /// glyphs, while result-row controls (switch / collapse / copy) stay
-    /// deliberately quiet inside the content.
-    private func headerIconButton(
-        _ systemName: String,
-        help: String,
-        rotation: Double = 0,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 11, weight: .medium, design: .rounded))
-                .foregroundStyle(.secondary)
-                .rotationEffect(.degrees(rotation))
-                .frame(width: 16, height: 16)
-                .contentShape(Rectangle())
+    /// The original under the header, in the same box as the editor. It
+    /// becomes editable when clicked, in place: taking keyboard focus as soon
+    /// as it shows would pull typing away from the app the user is in.
+    private func sourceBlock(_ segments: TextSegments) -> some View {
+        Button {
+            onEditSource(segments.source, segments)
+        } label: {
+            SourceBox {
+                Text(segments.source)
+                    .font(typography.source)
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, editorTextInset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } footer: {
+                sourceHint(L.pick("Click to edit", "点击编辑"))
+            }
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
-        .help(help)
+        .buttonStyle(.plain)
+        .accessibilityLabel(L.pick("Original: \(segments.source)", "原文：\(segments.source)"))
+        .accessibilityHint(L.pick("Opens the original for editing", "打开原文进行编辑"))
+        .accessibilityIdentifier("tooltip.source")
+    }
+
+    private func sourceHint(_ text: String) -> some View {
+        Text(text)
+            .font(typography.caption)
+            .foregroundStyle(.tertiary)
+            .lineLimit(1)
+            .accessibilityHidden(true)
     }
 
     private var canPin: Bool {
@@ -281,360 +333,257 @@ struct TranslationResultView: View {
             return segments.hasAnyContent
         case .screenshotStreaming(_, let output, _, _):
             return !output.result.isEmpty
-        case .screenshotSuccess:
+        case .screenshotSuccess, .input:
             return true
-        case .idle, .input, .screenshotLoading, .failure:
+        case .idle, .screenshotLoading, .failure:
             return false
         }
     }
 
     private var anyFromCache: Bool {
-        if case .text(let segments) = viewModel.state {
-            return segments.allSegments.contains { segment in
-                if case .success(_, _, true, _) = segment.state { return true }
-                return false
-            }
+        guard case .text(let segments) = viewModel.state else { return false }
+        return segments.allSegments.contains { segment in
+            if case .success(_, _, true, _) = segment.state { return true }
+            return false
         }
-        return false
     }
 
     // MARK: - Body content
 
     @ViewBuilder
-    private func content(descriptionExpanded expanded: Bool) -> some View {
+    private func content() -> some View {
         switch viewModel.state {
         case .idle:
-            placeholder(L.pick(
-                "Select text, then press the translate hotkey",
-                "选中文字，按下翻译快捷键"
-            ))
-        case .input:
-            VStack(alignment: .leading, spacing: 8) {
-                inputBox
-                if let previous = viewModel.inputPrevious, previous.hasAnyContent {
-                    Divider().padding(.vertical, 1)
-                    previousTranslation(previous, descriptionExpanded: expanded)
-                }
-            }
-        case .text(let segments):
-            textContent(segments, descriptionExpanded: expanded)
+            Text(L.pick("Select text, then press the translate shortcut", "选中文字，按下翻译快捷键"))
+                .font(typography.detail)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        case .input, .text:
+            // Drawn by `sourceArea` and `shownResult`.
+            EmptyView()
         case .screenshotLoading(let message, _, _):
             HStack(spacing: 9) {
                 ProgressView().controlSize(.small)
                 Text(message)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.primary)
+                    .font(typography.translation)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         case .screenshotStreaming(_, let output, _, _):
-            translationItems(output, isStreaming: true)
+            screenshotItems(output, isStreaming: true)
         case .screenshotSuccess(let output, _, _):
-            translationItems(output, isStreaming: false)
+            screenshotItems(output, isStreaming: false)
         case .failure(let error):
             failureBlock(error)
         }
+    }
+
+    /// Segments in the user's service order.
+    private func orderedSegments(_ segments: TextSegments) -> [ProviderSegment] {
+        let order = viewModel.configuration.serviceOrder
+        return segments.allSegments.sorted { a, b in
+            (order.firstIndex(of: a.id.rawValue) ?? .max) < (order.firstIndex(of: b.id.rawValue) ?? .max)
+        }
+    }
+
+    /// The main result: the first service in order that hasn't failed, so a
+    /// dead first service doesn't leave an error as the window's answer.
+    private func primarySegment(in ordered: [ProviderSegment]) -> ProviderSegment? {
+        ordered.first { if case .failure = $0.state { return false } else { return true } } ?? ordered.first
+    }
+
+    private var hasOtherResults: Bool {
+        guard case .text(let segments) = viewModel.state else { return false }
+        return segments.allSegments.count > 1
     }
 
     @ViewBuilder
     private func textContent(
         _ segments: TextSegments,
         descriptionExpanded expanded: Bool,
+        othersExpanded showOthers: Bool,
         interactive: Bool = true
     ) -> some View {
-        let usedIDs = Set(segments.allSegments.map(\.id))
-        let switchTargets = interactive
-            ? viewModel.configuration.availableProviderKinds.filter { !usedIDs.contains($0) }
-            : []
-        let providerDisplayName: (TranslationProviderID) -> String = { id in
-            if id == .ai {
-                let model = viewModel.configuration.textModel
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                return model.isEmpty ? "AI" : model
-            }
-            return id.displayName
-        }
-        let controls = interactive
-            ? APISegmentsBlock.Controls(
-                collapsedIDs: collapsedProviders,
-                switchTargets: switchTargets,
-                onToggleCollapse: { id in toggleCollapse(id) },
-                onSwitch: { oldID, newID in
-                    collapsedProviders.remove(oldID)
-                    collapsedProviders.remove(newID)
-                    viewModel.switchProvider(from: oldID, to: newID)
-                },
-                onAddAll: { addAllServices(usedIDs: usedIDs) },
-                displayName: providerDisplayName
-            )
-            : nil
-
+        let ordered = orderedSegments(segments)
         let dictionaryEntry: DictionaryEntry? = {
             if let dictionary = segments.dictionary, case .success(let entry) = dictionary.state {
                 return entry
             }
             return nil
         }()
+        // With a dictionary entry the card is the answer; every translation
+        // is then secondary.
+        let primary = dictionaryEntry == nil ? primarySegment(in: ordered) : nil
+        let others = ordered.filter { $0.id != primary?.id }
 
-        VStack(alignment: .leading, spacing: 8) {
-            if segments.sourceEditable {
-                sourceBlock(segments)
-            }
+        VStack(alignment: .leading, spacing: typography.scaled(12)) {
             if let dictionary = segments.dictionary, case .loading = dictionary.state {
                 dictionaryLoadingRow
             }
             if let dictionaryEntry {
-                // The card no longer carries its own surface, so it needs a
-                // little more air before the provider rows below it.
                 DictionaryCard(entry: dictionaryEntry)
-                    .padding(.bottom, 6)
             }
             if segments.bothDisabled {
                 if dictionaryEntry == nil {
                     emptyState
                 }
-            } else if viewModel.configuration.aiResultFirst {
-                aiBlock(
-                    segments,
-                    descriptionExpanded: expanded,
-                    switchTargets: switchTargets,
-                    providerDisplayName: providerDisplayName,
-                    usedIDs: usedIDs,
-                    interactive: interactive
-                )
-                if !segments.api.isEmpty {
-                    apiBlock(segments, controls: controls, interactive: interactive)
-                        .padding(.top, 6)
-                }
             } else {
-                apiBlock(segments, controls: controls, interactive: interactive)
-                if segments.ai != nil {
-                    aiBlock(
-                        segments,
-                        descriptionExpanded: expanded,
-                        switchTargets: switchTargets,
-                        providerDisplayName: providerDisplayName,
-                        usedIDs: usedIDs,
-                        interactive: interactive
+                if let primary {
+                    ResultRow(
+                        segment: primary,
+                        title: title(for: primary),
+                        prominence: .primary,
+                        controls: interactive ? controls(for: primary, segments: segments) : nil,
+                        aiOptions: aiOptions(for: primary, source: segments.source, expanded: expanded),
+                        isSnapshot: false
                     )
-                    .padding(.top, 6)
                 }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func apiBlock(
-        _ segments: TextSegments,
-        controls: APISegmentsBlock.Controls?,
-        interactive: Bool
-    ) -> some View {
-        if !segments.api.isEmpty {
-            APISegmentsBlock(
-                segments: segments.api,
-                controls: controls,
-                mergeIdenticalResults: !interactive
-            ) { id in
-                viewModel.disableAPIProvider(id)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func aiBlock(
-        _ segments: TextSegments,
-        descriptionExpanded expanded: Bool,
-        switchTargets: [TranslationProviderID],
-        providerDisplayName: @escaping (TranslationProviderID) -> String,
-        usedIDs: Set<TranslationProviderID>,
-        interactive: Bool
-    ) -> some View {
-        if let ai = segments.ai {
-            AISegmentBlock(
-                segment: ai,
-                descriptionExpanded: expanded,
-                toggleExpand: {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.88, blendDuration: 0.04)) {
-                        descriptionExpanded.toggle()
+                if !others.isEmpty {
+                    if primary != nil || dictionaryEntry != nil {
+                        Divider()
                     }
-                },
-                phoneticEnabled: viewModel.configuration.phoneticEnabled,
-                smartExplanationEnabled: viewModel.configuration.smartExplanationEnabled,
-                sourceText: segments.source,
-                headerControls: interactive
-                    ? SegmentHeaderControls(
-                        collapsed: collapsedProviders.contains(.ai),
-                        switchTargets: switchTargets,
-                        onToggleCollapse: { toggleCollapse(.ai) },
-                        onSwitch: { newID in
-                            collapsedProviders.remove(.ai)
-                            collapsedProviders.remove(newID)
-                            viewModel.switchProvider(from: .ai, to: newID)
-                        },
-                        onAddAll: { addAllServices(usedIDs: usedIDs) },
-                        displayName: providerDisplayName
+                    SecondaryResultList(
+                        segments: others,
+                        canFold: interactive,
+                        // The visible chrome follows the fold; the hidden
+                        // measuring copy is always open.
+                        expanded: Binding(get: { showOthers }, set: { othersExpanded = $0 }),
+                        title: { title(for: $0) },
+                        controls: { interactive ? controls(for: $0, segments: segments) : nil },
+                        aiOptions: { aiOptions(for: $0, source: segments.source, expanded: expanded) },
+                        isSnapshot: false
                     )
-                    : nil
-            )
-        }
-    }
-
-    /// Compact placeholder shown while a dictionary lookup is in flight.
-    /// In dictionary-first mode it is the only content until the lookup
-    /// resolves; in parallel mode it sits above the provider rows. It has
-    /// no card surface of its own — the finished card doesn't either, so
-    /// the row must not flash a rounded block before the entry lands.
-    private var dictionaryLoadingRow: some View {
-        HStack(spacing: 7) {
-            ProgressView()
-                .controlSize(.small)
-                .scaleEffect(0.7)
-                .frame(height: 14)
-            Text(L.pick("Looking up dictionary…", "查词典…"))
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 4)
-        }
-    }
-
-    /// The previous result rendered under the editor. The source block is
-    /// stripped — the editor above already shows that text — and the
-    /// per-result controls are disabled because the live state is `.input`.
-    private func previousTranslation(_ segments: TextSegments, descriptionExpanded expanded: Bool) -> some View {
-        textContent(segments.withoutSourceEditing, descriptionExpanded: expanded, interactive: false)
-    }
-
-    private func toggleCollapse(_ id: TranslationProviderID) {
-        if collapsedProviders.contains(id) {
-            collapsedProviders.remove(id)
-        } else {
-            collapsedProviders.insert(id)
-        }
-    }
-
-    /// "Call all other enabled services" under the switch menu's divider.
-    /// Existing rows stay put; every enabled provider not already on screen
-    /// is added and translated. New rows start expanded.
-    private func addAllServices(usedIDs: Set<TranslationProviderID>) {
-        let unused = viewModel.configuration.availableProviderKinds.filter { !usedIDs.contains($0) }
-        collapsedProviders.subtract(unused)
-        viewModel.addAllAvailableProviders()
-    }
-
-    /// Read-only original text shown above the result of a manual
-    /// translation. Clicking anywhere in the block reopens the editor with
-    /// this text; the pencil is the discoverable affordance.
-    private func sourceBlock(_ segments: TextSegments) -> some View {
-        Button {
-            onEditSource(segments.source, segments)
-        } label: {
-            HStack(alignment: .top, spacing: 6) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L.pick("Original", "原文"))
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.tertiary)
-                    Text(segments.source)
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Image(systemName: "pencil")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    .padding(.top, 1)
             }
-            .padding(8)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.primary.opacity(0.04))
-            )
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .help(L.pick("Edit the original text", "编辑原文"))
+    }
+
+    private func title(for segment: ProviderSegment) -> String {
+        segment.modelHint ?? segment.displayName
+    }
+
+    private func controls(for segment: ProviderSegment, segments: TextSegments) -> ResultRowControls {
+        let usedIDs = Set(segments.allSegments.map(\.id))
+        return ResultRowControls(
+            switchTargets: viewModel.configuration.availableProviderKinds.filter { !usedIDs.contains($0) },
+            onSwitch: { newID in viewModel.switchProvider(from: segment.id, to: newID) },
+            onAddAll: { viewModel.addAllAvailableProviders() },
+            displayName: { id in
+                guard id == .ai else { return id.displayName }
+                let model = viewModel.configuration.textModel.trimmingCharacters(in: .whitespacesAndNewlines)
+                return model.isEmpty ? "AI" : model
+            },
+            onDisable: segment.id == .ai ? nil : { viewModel.disableAPIProvider(segment.id) }
+        )
+    }
+
+    private func aiOptions(for segment: ProviderSegment, source: String, expanded: Bool) -> ResultRowAIOptions? {
+        guard segment.id == .ai else { return nil }
+        return ResultRowAIOptions(
+            phoneticEnabled: viewModel.configuration.phoneticEnabled,
+            explanationEnabled: viewModel.configuration.smartExplanationEnabled,
+            explanationExpanded: expanded,
+            toggleExplanation: {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.88)) {
+                    descriptionExpanded.toggle()
+                }
+            },
+            sourceText: source
+        )
+    }
+
+    /// Placeholder while a dictionary lookup is in flight, drawn like a
+    /// result that is still loading so a miss that falls back to translation
+    /// doesn't change the window.
+    private var dictionaryLoadingRow: some View {
+        ProgressView()
+            .controlSize(.small)
+            .scaleEffect(0.9)
+            .frame(height: typography.base + 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel(L.pick("Looking up", "正在查词"))
     }
 
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 9) {
-                Image(systemName: "switch.2")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 1)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L.pick(
-                        "No translator enabled",
-                        "未启用任何翻译方式"
-                    ))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    Text(L.pick(
-                        "Enable AI or API translation in settings to start translating.",
-                        "请在设置中启用 AI 翻译或 API 翻译后再使用。"
-                    ))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Button {
-                onOpenSettings()
-            } label: {
-                Text(L.pick("Open Settings", "打开设置"))
-                    .font(.system(size: 12, weight: .medium))
-            }
-            .controlSize(.small)
+            Text(L.pick("No service turned on", "没有开启任何翻译服务"))
+                .font(.system(size: typography.base - 1, weight: .semibold))
+            Text(L.pick(
+                "Turn on a service in Settings → Translation.",
+                "请在设置 → 翻译中开启服务。"
+            ))
+            .font(typography.detail)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            Button(L.pick("Open Settings", "打开设置"), action: onOpenSettings)
+                .controlSize(.small)
         }
     }
 
     // MARK: - Manual entry
 
-    private var inputBox: some View {
-        VStack(alignment: .leading, spacing: 6) {
+    /// The editor, in the same box the original is shown in, with its submit
+    /// button in the corner: Return translates, Shift-Return breaks the line.
+    /// The hidden measuring copy gets plain text instead of a second editor,
+    /// so focus can only ever land in the visible one.
+    @ViewBuilder
+    private func inputBox(isVisible: Bool) -> some View {
+        let isEmpty = viewModel.inputDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if !isVisible {
+            SourceBox {
+                Text(viewModel.inputDraft.isEmpty ? " " : viewModel.inputDraft)
+                    .font(typography.source)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, editorTextInset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } footer: {
+                sourceHint(L.pick("Return to translate · Shift-Return for a new line", "回车翻译 · Shift+回车换行"))
+                SourceBoxSymbol(systemName: "arrow.up.circle.fill")
+            }
+        } else {
+            editorBox(isEmpty: isEmpty)
+        }
+    }
+
+    private func editorBox(isEmpty: Bool) -> some View {
+        SourceBox {
             TextEditor(text: $viewModel.inputDraft)
-                .font(.system(size: 14))
+                .font(typography.source)
                 .scrollContentBackground(.hidden)
                 .focused($inputFocused)
-                .frame(minHeight: 56, maxHeight: 160)
+                .frame(maxHeight: typography.scaled(160))
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(6)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.primary.opacity(0.05))
-                )
                 .overlay(alignment: .topLeading) {
                     if viewModel.inputDraft.isEmpty {
-                        Text(L.pick("Type or paste text to translate…", "输入或粘贴要翻译的文本…"))
-                            .font(.system(size: 14))
+                        Text(L.pick("Type or paste text to translate", "输入或粘贴要翻译的文字"))
+                            .font(typography.source)
                             .foregroundStyle(.tertiary)
-                            .padding(.leading, 11)
-                            .padding(.top, 6)
+                            .padding(.leading, editorTextInset)
                             .allowsHitTesting(false)
+                            .accessibilityHidden(true)
                     }
                 }
-                // Return submits; Shift+Return inserts a newline for
-                // multi-paragraph input.
+                .accessibilityLabel(L.pick("Text to translate", "要翻译的文字"))
+                .accessibilityHint(L.pick("Return translates, Shift-Return starts a new line", "回车翻译，Shift-回车换行"))
+                .accessibilityIdentifier("tooltip.input")
                 .onKeyPress(.return, phases: .down) { press in
                     if press.modifiers.contains(.shift) { return .ignored }
                     submitInput()
                     return .handled
                 }
-            HStack {
-                Text(viewModel.inputPrevious == nil
-                     ? L.pick("Return to translate · Shift+Return for a new line", "回车翻译 · Shift+回车换行")
-                     : L.pick("Return to re-translate · Shift+Return for a new line", "回车重新翻译 · Shift+回车换行"))
-                    .font(.system(size: 10))
-                    .foregroundStyle(.tertiary)
-                Spacer()
-                Button(L.pick("Translate", "翻译")) { submitInput() }
-                    .controlSize(.small)
-                    .disabled(viewModel.inputDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } footer: {
+            sourceHint(L.pick("Return to translate · Shift-Return for a new line", "回车翻译 · Shift+回车换行"))
+            Button(action: submitInput) {
+                SourceBoxSymbol(systemName: "arrow.up.circle.fill", isEnabled: !isEmpty)
             }
+            .buttonStyle(.plain)
+            .disabled(isEmpty)
+            .help(L.pick("Translate (Return)", "翻译（回车）"))
+            .accessibilityLabel(L.pick("Translate", "翻译"))
+            .accessibilityIdentifier("tooltip.submit")
         }
         .onAppear {
-            // Focus lands only once the panel is key; defer a turn so the
-            // window has finished ordering front.
+            // Focus lands only once the panel is key; wait a turn for the
+            // window to finish ordering front.
             DispatchQueue.main.async { inputFocused = true }
         }
     }
@@ -647,111 +596,66 @@ struct TranslationResultView: View {
     }
 
     private func failureBlock(_ error: DisplayError) -> some View {
-        HStack(alignment: .top, spacing: 9) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: typography.iconSize + 1, weight: .semibold))
                 .foregroundStyle(.orange)
-                .padding(.top, 1)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(error.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: typography.base - 1, weight: .semibold))
                 if let message = error.message {
                     Text(message)
-                        .font(.system(size: 12))
+                        .font(typography.detail)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
-        .padding(.vertical, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
-    // MARK: - Screenshot translation rendering
+    // MARK: - Screenshot (AI vision) result
 
     @ViewBuilder
-    private func translationItems(_ output: TranslationOutput, isStreaming: Bool) -> some View {
+    private func screenshotItems(_ output: TranslationOutput, isStreaming: Bool) -> some View {
         let items = output.items
-        if items.isEmpty {
-            placeholderText(isStreaming ? L.pick("Translating…", "翻译中…") : "")
-        } else if items.count == 1 {
-            singleMeaningRow(items[0], isStreaming: isStreaming)
+        if items.isEmpty || (items.count == 1 && items[0].isEmpty) {
+            if isStreaming {
+                ProgressView().controlSize(.small)
+                    .accessibilityLabel(L.pick("Translating", "正在翻译"))
+            }
         } else {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    multiMeaningRow(item)
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        if items.count > 1 {
+                            Text("•").foregroundStyle(.tertiary).accessibilityHidden(true)
+                        }
+                        Text(TooltipMarkdown.render(item))
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if !isStreaming {
+                            CopyButton(text: item)
+                        }
+                    }
+                    .font(typography.primary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private func singleMeaningRow(_ text: String, isStreaming: Bool) -> some View {
-        let isPlaceholder = text.isEmpty && isStreaming
-        let displayText = isPlaceholder ? L.pick("Translating…", "翻译中…") : text
-        return HStack(alignment: .top, spacing: 7) {
-            Text(TooltipMarkdown.render(displayText))
-                .font(.system(size: 14, weight: .regular))
-                .foregroundStyle(.primary)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if !isPlaceholder {
-                CopyButton(text: text, tooltip: L.pick("Copy translation", "复制译文"))
-            }
-        }
-    }
+    // MARK: - Explanation auto-expand
 
-    private func multiMeaningRow(_ text: String) -> some View {
-        HStack(alignment: .top, spacing: 7) {
-            Text("•")
-                .font(.system(size: 14, weight: .regular))
-                .foregroundStyle(.secondary)
-            Text(TooltipMarkdown.render(text))
-                .font(.system(size: 14, weight: .regular))
-                .foregroundStyle(.primary)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            CopyButton(text: text)
-        }
-        .padding(.vertical, 1)
-    }
-
-    private func placeholderText(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 14, weight: .regular))
-            .foregroundStyle(.primary)
-            .textSelection(.enabled)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func placeholder(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 12))
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    // MARK: - Auto-expand bookkeeping
-
-    private var currentOutput: TranslationOutput {
-        viewModel.state.currentOutput
-    }
-
-    /// Only the AI segment surfaces phonetic/description — and only when
-    /// the user has enabled the corresponding toggles.
+    /// Only the AI segment carries an explanation, and only when enabled.
     private var hasRenderableDescription: Bool {
-        guard viewModel.configuration.smartExplanationEnabled else { return false }
-        guard let description = aiSegmentDescription, !description.isEmpty else { return false }
-        return true
-    }
-
-    private var aiSegmentDescription: String? {
-        guard case .text(let segments) = viewModel.state, let ai = segments.ai else { return nil }
-        return ai.state.output.description
+        guard viewModel.configuration.smartExplanationEnabled,
+              case .text(let segments) = viewModel.state,
+              let description = segments.ai?.state.output.description else { return false }
+        return !description.isEmpty
     }
 
     private func syncExpansion(for state: TranslationState) {
@@ -763,9 +667,8 @@ struct TranslationResultView: View {
             descriptionExpanded = viewModel.configuration.smartExplanationExpandedByDefault
         }
 
-        // Auto-expand description when the AI segment lands with
-        // untranslatable=true and there's a description with the user's
-        // reason in it — same behaviour as before, scoped to the AI segment.
+        // An untranslatable AI answer explains why in its description, so
+        // open it.
         if case .text(let segments) = state,
            let ai = segments.ai,
            case .success(let output, _, _, _) = ai.state,
@@ -774,190 +677,6 @@ struct TranslationResultView: View {
            output.hasDescription,
            !descriptionExpanded {
             descriptionExpanded = true
-        }
-    }
-}
-
-// MARK: - AI segment block
-
-private struct AISegmentBlock: View {
-    let segment: ProviderSegment
-    let descriptionExpanded: Bool
-    let toggleExpand: () -> Void
-    let phoneticEnabled: Bool
-    let smartExplanationEnabled: Bool
-    let sourceText: String
-    var headerControls: SegmentHeaderControls? = nil
-
-    private let speaker = TooltipSpeaker()
-    @State private var hovering = false
-
-    var body: some View {
-        // 5pt keeps the service header and its translation reading as one
-        // block while still leaving the rule room to breathe.
-        VStack(alignment: .leading, spacing: 5) {
-            SegmentHeader(
-                title: segment.modelHint ?? segment.displayName,
-                controls: headerControls
-            )
-            if headerControls?.collapsed != true {
-                content
-                footer
-                if let description = segment.state.output.description,
-                   !description.isEmpty,
-                   smartExplanationEnabled {
-                    CollapsibleSection(
-                        isExpanded: descriptionExpanded,
-                        animation: .spring(response: 0.28, dampingFraction: 0.88, blendDuration: 0.04)
-                    ) {
-                        TooltipDescription(markdown: description)
-                    }
-                }
-            }
-        }
-        .onHover { hovering = $0 }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        switch segment.state {
-        case .loading:
-            HStack {
-                ProgressView()
-                    .controlSize(.small)
-                Spacer()
-            }
-            .padding(.vertical, 2)
-        case .streaming(_, let output):
-            translationItems(output, isStreaming: true)
-        case .success(let output, _, _, _):
-            translationItems(output, isStreaming: false)
-        case .failure(let error):
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.orange)
-                    .padding(.top, 1)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(error.title)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.primary)
-                    if let message = error.message {
-                        Text(message)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func translationItems(_ output: TranslationOutput, isStreaming: Bool) -> some View {
-        let items = output.items
-        if items.isEmpty {
-            if isStreaming {
-                HStack {
-                    ProgressView().controlSize(.small)
-                    Spacer()
-                }
-                .padding(.vertical, 2)
-            } else {
-                placeholderText("")
-            }
-        } else if items.count == 1 {
-            singleMeaningRow(items[0], isStreaming: isStreaming)
-        } else {
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    multiMeaningRow(item)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private func singleMeaningRow(_ text: String, isStreaming: Bool) -> some View {
-        let isPlaceholder = text.isEmpty && isStreaming
-        return HStack(alignment: .top, spacing: 7) {
-            if isPlaceholder {
-                ProgressView()
-                    .controlSize(.small)
-                    .padding(.vertical, 2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Text(TooltipMarkdown.render(text))
-                    .font(.system(size: 14, weight: .regular))
-                    .foregroundStyle(.primary)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                CopyButton(text: text, tooltip: L.pick("Copy translation", "复制译文"), isVisible: hovering)
-            }
-        }
-    }
-
-    private func multiMeaningRow(_ text: String) -> some View {
-        HStack(alignment: .top, spacing: 7) {
-            Text("•")
-                .font(.system(size: 14, weight: .regular))
-                .foregroundStyle(.secondary)
-            Text(TooltipMarkdown.render(text))
-                .font(.system(size: 14, weight: .regular))
-                .foregroundStyle(.primary)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            CopyButton(text: text, isVisible: hovering)
-        }
-        .padding(.vertical, 1)
-    }
-
-    private func placeholderText(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 14, weight: .regular))
-            .foregroundStyle(.primary)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var footer: some View {
-        HStack(spacing: 8) {
-            if phoneticEnabled, let phonetic = segment.state.output.phonetic, !phonetic.isEmpty {
-                Button {
-                    speaker.speak(sourceText)
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "speaker.wave.2.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text(phonetic)
-                            .font(.system(size: 12, weight: .medium, design: .rounded))
-                    }
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 3)
-                    .padding(.horizontal, 6)
-                }
-                .buttonStyle(.borderless)
-                .help(L.pick("Play / \(phonetic)", "朗读 / \(phonetic)"))
-            }
-
-            Spacer(minLength: 4)
-
-            if smartExplanationEnabled, segment.state.output.hasDescription {
-                Button(action: toggleExpand) {
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .semibold))
-                        .frame(width: 18, height: 14)
-                        .contentShape(Rectangle())
-                        .rotationEffect(.degrees(descriptionExpanded ? 180 : 0))
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.tertiary)
-                .help(descriptionExpanded
-                      ? L.pick("Collapse explanation", "收起释义")
-                      : L.pick("Expand explanation", "展开释义"))
-            }
         }
     }
 }

@@ -6,7 +6,6 @@ import Foundation
 final class TranslatorViewModel: ObservableObject {
     @Published private(set) var state: TranslationState = .idle
     @Published private(set) var configuration: AppConfiguration
-    @Published var pinned: Bool = false
     /// Draft text for the manual-entry editor. Lives here (not in the
     /// SwiftUI view) so the input box can be prefilled when the user
     /// re-edits the source of a finished manual translation.
@@ -58,7 +57,7 @@ final class TranslatorViewModel: ObservableObject {
     /// render its spinners immediately, before any provider has replied.
     /// Caller invokes this synchronously from the hotkey handler so we beat
     /// the network on screen.
-    func beginTextTranslation(source: String, sourceEditable: Bool = false) {
+    func beginTextTranslation(source: String, preservesLineBreaks: Bool = false) {
         translationGeneration += 1
         inputDraft = ""
         inputPrevious = nil
@@ -70,7 +69,7 @@ final class TranslatorViewModel: ObservableObject {
                 api: [],
                 ai: nil,
                 bothDisabled: true,
-                sourceEditable: sourceEditable
+                preservesLineBreaks: preservesLineBreaks
             ))
         } else {
             state = .text(TextSegments(
@@ -80,7 +79,7 @@ final class TranslatorViewModel: ObservableObject {
                 bothDisabled: false,
                 sourceLanguage: languages.source,
                 targetLanguage: languages.target,
-                sourceEditable: sourceEditable
+                preservesLineBreaks: preservesLineBreaks
             ))
         }
     }
@@ -152,7 +151,7 @@ final class TranslatorViewModel: ObservableObject {
     func translateSelection(
         _ selection: SelectedText,
         bypassCache: Bool = false,
-        sourceEditable: Bool = false
+        preservesLineBreaks: Bool = false
     ) async {
         cancelActiveTextTasks()
 
@@ -162,7 +161,7 @@ final class TranslatorViewModel: ObservableObject {
         // lookup and provider fan-out, so a wrapped sentence is translated
         // as one unit instead of several fragments. Manual input keeps the
         // user's own line breaks.
-        let source = sourceEditable
+        let source = preservesLineBreaks
             ? selection.text
             : TextReflow.joiningSoftWraps(selection.text)
         if source != selection.text {
@@ -191,7 +190,7 @@ final class TranslatorViewModel: ObservableObject {
                 bothDisabled: false,
                 sourceLanguage: "en",
                 targetLanguage: preferredChineseTarget(),
-                sourceEditable: sourceEditable,
+                preservesLineBreaks: preservesLineBreaks,
                 dictionary: DictionarySegment(state: .loading),
                 dictionaryFirst: true
             ))
@@ -214,7 +213,7 @@ final class TranslatorViewModel: ObservableObject {
                 api: [],
                 ai: nil,
                 bothDisabled: true,
-                sourceEditable: sourceEditable
+                preservesLineBreaks: preservesLineBreaks
             ))
             return
         }
@@ -228,14 +227,14 @@ final class TranslatorViewModel: ObservableObject {
                 api: [],
                 ai: nil,
                 bothDisabled: true,
-                sourceEditable: sourceEditable
+                preservesLineBreaks: preservesLineBreaks
             ))
             return
         }
 
         startProviderTranslation(
             source: source,
-            sourceEditable: sourceEditable,
+            preservesLineBreaks: preservesLineBreaks,
             languages: languages,
             providers: providers,
             bypassCache: bypassCache
@@ -247,7 +246,7 @@ final class TranslatorViewModel: ObservableObject {
     /// dictionary-first path can defer it until the dictionary misses.
     private func startProviderTranslation(
         source: String,
-        sourceEditable: Bool,
+        preservesLineBreaks: Bool,
         languages: (source: String?, target: String),
         providers: [TranslationProvider],
         bypassCache: Bool
@@ -292,7 +291,7 @@ final class TranslatorViewModel: ObservableObject {
             bothDisabled: false,
             sourceLanguage: languages.source,
             targetLanguage: languages.target,
-            sourceEditable: sourceEditable
+            preservesLineBreaks: preservesLineBreaks
         ))
 
         // For each provider that wasn't a cache hit, kick off a Task. Each
@@ -325,14 +324,14 @@ final class TranslatorViewModel: ObservableObject {
                 api: [],
                 ai: nil,
                 bothDisabled: true,
-                sourceEditable: segments.sourceEditable
+                preservesLineBreaks: segments.preservesLineBreaks
             ))
             return
         }
 
         startProviderTranslation(
             source: segments.source,
-            sourceEditable: segments.sourceEditable,
+            preservesLineBreaks: segments.preservesLineBreaks,
             languages: languages,
             providers: providers,
             bypassCache: bypassCache
@@ -395,20 +394,30 @@ final class TranslatorViewModel: ObservableObject {
         state = .input
     }
 
+    /// Leave the editor opened from a result without translating: the result
+    /// comes back as it is, including providers still streaming into it.
+    func cancelSourceEditing() {
+        guard case .input = state, let previous = inputPrevious else { return }
+        // The result goes back first, so no frame shows an empty editor.
+        state = .text(previous)
+        inputPrevious = nil
+        inputDraft = ""
+    }
+
     /// Translate text this session already holds. The live tooltip goes
     /// through `AppDelegate`, which also owns the panel; pinned notes call
     /// this directly so their header refresh and manual editor use the same
     /// provider/cache pipeline.
-    func translateText(_ text: String, bypassCache: Bool, sourceEditable: Bool? = nil) {
+    func translateText(_ text: String, bypassCache: Bool, preservesLineBreaks: Bool? = nil) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        let editable = sourceEditable ?? state.isSourceEditable
+        let keepsLines = preservesLineBreaks ?? state.preservesLineBreaks
         TranslationStats.shared.recordTranslation()
-        beginTextTranslation(source: trimmed, sourceEditable: editable)
+        beginTextTranslation(source: trimmed, preservesLineBreaks: keepsLines)
         let selection = SelectedText(text: trimmed, anchorRect: nil)
         Task { [weak self] in
             guard let self else { return }
-            await self.translateSelection(selection, bypassCache: bypassCache, sourceEditable: editable)
+            await self.translateSelection(selection, bypassCache: bypassCache, preservesLineBreaks: keepsLines)
         }
     }
 
@@ -715,7 +724,9 @@ final class TranslatorViewModel: ObservableObject {
         case .screenshotSuccess(let output, _, _),
              .screenshotStreaming(_, let output, _, _):
             guard !output.items.isEmpty else { return nil }
-        case .idle, .input, .screenshotLoading, .failure:
+        case .input:
+            break
+        case .idle, .screenshotLoading, .failure:
             return nil
         }
 
@@ -772,12 +783,10 @@ final class TranslatorViewModel: ObservableObject {
         return OpenAIProvider(configuration: config)
     }
 
-    /// True only when the user has flipped both top-level switches off.
-    /// "AI on but no model" or "API on with all providers disabled" are
-    /// surfaced inline as segment errors / empty rows instead of via this
-    /// global empty-state path.
+    /// True only when every service is off. "AI on but no model" is
+    /// surfaced inline as a segment error instead of via this empty state.
     private var noTranslatorEnabled: Bool {
-        !configuration.aiEnabled && !configuration.apiEnabled
+        configuration.availableProviderKinds.isEmpty
     }
 
     private func makeProvider(for kind: TranslationProviderID, targetLanguage: String) -> TranslationProvider? {
@@ -1119,11 +1128,10 @@ struct TextSegments: Equatable {
     /// Display string of the target the providers were asked for. Differs
     /// from the configured target when reverse translation kicked in.
     var targetLanguage: String = ""
-    /// True when the source came from the manual-entry editor. The tooltip
-    /// then shows the original above the result and lets the user click it
-    /// to edit and re-translate. Selection / PopClip / OCR sources leave
-    /// this false.
-    var sourceEditable: Bool = false
+    /// True when the source was typed in the editor: its line breaks are the
+    /// user's own, so soft-wrap folding is skipped. Selection / PopClip / OCR
+    /// sources leave this false. Every source can be edited either way.
+    var preservesLineBreaks: Bool = false
     /// Optional dictionary card shown above the translation rows for eligible
     /// single words / fixed phrases. `nil` means "not a dictionary lookup";
     /// loading/success are independent of the provider segments.
@@ -1155,15 +1163,6 @@ struct TextSegments: Equatable {
     var allSegments: [ProviderSegment] {
         if let ai = ai { return api + [ai] }
         return api
-    }
-
-    /// Copy with the editable-source affordance stripped. Used when the
-    /// previous result is shown underneath the re-edit box, where showing
-    /// a second "Original" block would duplicate the editor's content.
-    var withoutSourceEditing: TextSegments {
-        var copy = self
-        copy.sourceEditable = false
-        return copy
     }
 }
 
@@ -1220,8 +1219,8 @@ enum SegmentState: Equatable {
 extension TranslationState {
     /// True only for a finished manual translation whose source can be
     /// reopened in the editor.
-    var isSourceEditable: Bool {
-        if case .text(let segments) = self { return segments.sourceEditable }
+    var preservesLineBreaks: Bool {
+        if case .text(let segments) = self { return segments.preservesLineBreaks }
         return false
     }
 

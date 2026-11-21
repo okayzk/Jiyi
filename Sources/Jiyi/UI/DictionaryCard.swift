@@ -12,6 +12,7 @@ import SwiftUI
 struct DictionaryCard: View {
     let entry: DictionaryEntry
 
+    @Environment(\.tooltipTypography) private var typography
     @State private var expanded = false
     @StateObject private var speaker = DictionarySpeaker()
 
@@ -56,12 +57,12 @@ struct DictionaryCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(entry.headword)
-                    .font(.system(size: 21, weight: .semibold))
+                    .font(typography.scaledFont(21, weight: .semibold))
                     .foregroundStyle(.primary)
                     .textSelection(.enabled)
                 Spacer(minLength: 8)
                 Text(sourceLabel)
-                    .font(.system(size: 11))
+                    .font(typography.scaledFont(11))
                     .foregroundStyle(.tertiary)
             }
             HStack(spacing: 12) {
@@ -91,13 +92,13 @@ struct DictionaryCard: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: "speaker.wave.2.fill")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(typography.scaledFont(11, weight: .semibold))
                 if let phonetic {
                     Text("\(phonetic.accent) /\(phonetic.text)/")
-                        .font(.system(size: 12))
+                        .font(typography.scaledFont(12))
                 } else {
                     Text(L.pick("Play", "朗读"))
-                        .font(.system(size: 12))
+                        .font(typography.scaledFont(12))
                 }
             }
             .foregroundStyle(.secondary)
@@ -120,7 +121,7 @@ struct DictionaryCard: View {
                 VStack(alignment: .leading, spacing: 6) {
                     if !sense.partOfSpeech.isEmpty {
                         Text(sense.partOfSpeech)
-                            .font(.system(size: 12))
+                            .font(typography.scaledFont(12))
                             .italic()
                             .foregroundStyle(.tertiary)
                     }
@@ -144,7 +145,7 @@ struct DictionaryCard: View {
                 .frame(width: 3, height: 3)
                 .padding(.top, 7)
             Text(meaning)
-                .font(.system(size: 14))
+                .font(typography.scaledFont(14))
                 .foregroundStyle(.primary)
                 .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
@@ -159,13 +160,13 @@ struct DictionaryCard: View {
             ForEach(Array(examples.enumerated()), id: \.offset) { _, example in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(example.source)
-                        .font(.system(size: 14))
+                        .font(typography.scaledFont(14))
                         .foregroundStyle(.primary)
                         .lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                     if !example.translation.isEmpty {
                         Text(example.translation)
-                            .font(.system(size: 12.5))
+                            .font(typography.scaledFont(12.5))
                             .foregroundStyle(.secondary)
                             .lineSpacing(3)
                             .fixedSize(horizontal: false, vertical: true)
@@ -183,10 +184,10 @@ struct DictionaryCard: View {
             ForEach(Array(phrases.enumerated()), id: \.offset) { _, phrase in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(phrase.headword)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(typography.scaledFont(14, weight: .medium))
                         .foregroundStyle(.primary)
                     Text(phrase.translation)
-                        .font(.system(size: 12.5))
+                        .font(typography.scaledFont(12.5))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -202,12 +203,12 @@ struct DictionaryCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     if !group.partOfSpeech.isEmpty {
                         Text(group.partOfSpeech)
-                            .font(.system(size: 12))
+                            .font(typography.scaledFont(12))
                             .italic()
                             .foregroundStyle(.tertiary)
                     }
                     Text(group.words.joined(separator: ", "))
-                        .font(.system(size: 12.5))
+                        .font(typography.scaledFont(12.5))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -222,7 +223,7 @@ struct DictionaryCard: View {
             : String(rawText.prefix(collapsedRawCharacters))
             + (rawText.count > collapsedRawCharacters ? "…" : "")
         return Text(visible)
-            .font(.system(size: 13))
+            .font(typography.scaledFont(13))
             .foregroundStyle(.primary)
             .lineSpacing(4)
             .fixedSize(horizontal: false, vertical: true)
@@ -234,7 +235,7 @@ struct DictionaryCard: View {
     private func sectionTitle(_ title: String) -> some View {
         HStack(spacing: 10) {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(typography.scaledFont(13, weight: .semibold))
                 .foregroundStyle(.secondary)
             Rectangle()
                 .fill(
@@ -259,7 +260,7 @@ struct DictionaryCard: View {
             }
         } label: {
             Text(expanded ? L.pick("Show less", "收起") : L.pick("Show all", "展开全部"))
-                .font(.system(size: 12.5))
+                .font(typography.scaledFont(12.5))
                 .foregroundStyle(Color.accentColor)
         }
         .buttonStyle(.plain)
