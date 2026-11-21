@@ -29,8 +29,10 @@ struct TooltipTypography: Equatable {
     var caption: Font { .system(size: max(11, base - 3.5)) }
 
     var labelSize: CGFloat { (base * 0.8 * 2).rounded() / 2 }
-    /// Point size of the small control glyphs (switch, collapse, copy).
+    /// Point size of small inline glyphs (chevrons, warnings).
     var iconSize: CGFloat { (base * 0.75 * 2).rounded() / 2 }
+    /// Point size of icon-button glyphs (header, result controls).
+    var glyphSize: CGFloat { (base * 0.87 * 2).rounded() / 2 }
 
     /// A length tuned at `reference`, scaled to the current base.
     func scaled(_ value: CGFloat) -> CGFloat {

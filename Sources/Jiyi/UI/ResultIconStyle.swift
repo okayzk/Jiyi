@@ -1,45 +1,30 @@
-import AppKit
 import SwiftUI
 
-/// Every small result control (switch, collapse, copy) renders through this
-/// style. SF Symbols share an optical scale at a given point size, so glyphs
-/// keep their natural size inside a common hit area instead of being forced
-/// into one square, which made the tall glyphs look thinner.
+/// The look shared by every icon button in the tooltip (header, result
+/// controls, switch menu): one weight, one hit area, and per-glyph optical
+/// sizes so glyphs of different shapes read as the same size.
+///
+/// Idle controls use outline glyphs; a control that is on (pinned, speaking,
+/// explanation shown) switches to the filled glyph, the way macOS marks state.
 enum ResultIconStyle {
-    static let nsTint: NSColor = .secondaryLabelColor
-    static let tint = Color(nsColor: nsTint)
+    static let weight: Font.Weight = .regular
 
-    /// Hit area around a glyph of `pointSize`.
+    /// Hit area (and hover backing) around a glyph of `pointSize`.
     static func hit(for pointSize: CGFloat) -> CGFloat {
-        max(18, (pointSize * 1.7).rounded())
+        max(22, (pointSize * 1.85).rounded())
     }
 
-    /// Outline-heavy glyphs (the pushpin, the copy documents) read lighter
-    /// than xmark / chevron at the same weight, so only those get bolder.
-    static func weight(for name: String) -> NSFont.Weight {
-        needsHeavierStroke(name) ? .semibold : .medium
-    }
-
-    static func fontWeight(for name: String) -> Font.Weight {
-        needsHeavierStroke(name) ? .semibold : .medium
-    }
-
-    private static func needsHeavierStroke(_ name: String) -> Bool {
+    /// SF Symbols at one point size still differ in apparent size: wide or
+    /// heavy shapes look bigger than tall thin ones. These factors even out
+    /// the glyphs the tooltip uses; anything unlisted renders at 1.
+    static func opticalScale(for name: String) -> CGFloat {
         switch name {
-        case "pin", "pin.slash", "doc.on.doc", "checkmark":
-            return true
-        default:
-            return false
+        case "arrow.left.arrow.right": return 0.92
+        case "xmark": return 0.85
+        case "checkmark": return 0.9
+        case "pin.fill", "speaker.wave.2.fill": return 0.96
+        case "xmark.circle.fill": return 1.08
+        default: return 1
         }
-    }
-
-    /// The AppKit switch button uses the same symbol configuration as the
-    /// SwiftUI glyphs, so its icon can't drift in size or weight.
-    static func image(_ name: String, pointSize: CGFloat) -> NSImage? {
-        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight(for: name))
-        let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(configuration)
-        image?.isTemplate = true
-        return image
     }
 }

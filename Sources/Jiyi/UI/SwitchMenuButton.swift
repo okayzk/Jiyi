@@ -1,90 +1,85 @@
 import AppKit
 import SwiftUI
 
-/// AppKit-backed switch control. SwiftUI's `Menu` draws its label with the
-/// control tint (brighter than the other header icons) and the small menu
-/// font; an `NSButton` with the result tint keeps the header uniform.
-struct SwitchMenuButton: NSViewRepresentable {
+/// Switch or add services: an ordinary tooltip icon button that pops a
+/// native menu beneath itself. A SwiftUI `Menu` would draw its label in the
+/// control tint and ignore the tooltip button style.
+struct SwitchMenuButton: View {
     let switchTargets: [TranslationProviderID]
     let onSwitch: (TranslationProviderID) -> Void
     let onAddAll: () -> Void
     var displayName: (TranslationProviderID) -> String = { $0.displayName }
-    var pointSize: CGFloat = 11
+    /// The service on this row; the arrows turn when it changes.
+    var serviceID: TranslationProviderID? = nil
 
-    func makeNSView(context: Context) -> NSButton {
-        let button = NSButton()
-        button.isBordered = false
-        button.imagePosition = .imageOnly
-        button.focusRingType = .none
-        button.refusesFirstResponder = true
-        button.imageScaling = .scaleNone
-        button.target = context.coordinator
-        button.action = #selector(Coordinator.showMenu(_:))
+    @State private var anchor = Anchor()
+
+    var body: some View {
         let title = L.pick("Switch or add services", "切换或添加翻译服务")
-        button.toolTip = title
-        button.setAccessibilityLabel(title)
-        button.setAccessibilityIdentifier("tooltip.switchService")
-        updateImage(button)
-        return button
+        Button {
+            anchor.popUp(makeMenu())
+        } label: {
+            ResultGlyph(systemName: "arrow.left.arrow.right", motion: .swap, turnsOn: serviceID)
+        }
+        .buttonStyle(TooltipIconButtonStyle())
+        .background(AnchorView(anchor: anchor))
+        .help(title)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier("tooltip.switchService")
     }
 
-    func updateNSView(_ nsView: NSButton, context: Context) {
-        context.coordinator.parent = self
-        updateImage(nsView)
+    private func makeMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for target in switchTargets {
+            menu.addItem(ActionItem(title: displayName(target)) { onSwitch(target) })
+        }
+        menu.addItem(.separator())
+        menu.addItem(ActionItem(title: L.pick("All Others", "所有其他服务"), handler: onAddAll))
+        return menu
     }
 
-    private func updateImage(_ button: NSButton) {
-        button.image = ResultIconStyle.image("arrow.left.arrow.right", pointSize: pointSize)
-        button.contentTintColor = ResultIconStyle.nsTint
+    /// The AppKit view behind the button, which the menu pops up from.
+    private final class Anchor {
+        weak var view: NSView?
+
+        func popUp(_ menu: NSMenu) {
+            guard let view else { return }
+            let y = view.isFlipped ? view.bounds.height + 2 : -2
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: y), in: view)
+        }
     }
 
-    func makeCoordinator() -> Coordinator {
-        Coordinator(self)
-    }
+    private struct AnchorView: NSViewRepresentable {
+        let anchor: Anchor
 
-    final class Coordinator: NSObject {
-        var parent: SwitchMenuButton
-
-        init(_ parent: SwitchMenuButton) {
-            self.parent = parent
+        func makeNSView(context: Context) -> NSView {
+            let view = NSView()
+            anchor.view = view
+            return view
         }
 
-        @objc func showMenu(_ sender: NSButton) {
-            let menu = NSMenu()
-            menu.autoenablesItems = false
-            for target in parent.switchTargets {
-                let item = NSMenuItem(
-                    title: parent.displayName(target),
-                    action: #selector(pickService(_:)),
-                    keyEquivalent: ""
-                )
-                item.target = self
-                item.representedObject = target.rawValue
-                menu.addItem(item)
-            }
-            menu.addItem(.separator())
-            let allItem = NSMenuItem(
-                title: L.pick("All Others", "所有其他服务"),
-                action: #selector(addAll(_:)),
-                keyEquivalent: ""
-            )
-            allItem.target = self
-            menu.addItem(allItem)
+        func updateNSView(_ nsView: NSView, context: Context) {
+            anchor.view = nsView
+        }
+    }
 
-            let y = sender.isFlipped ? sender.bounds.height + 2 : -2
-            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: y), in: sender)
+    /// A menu item that runs a closure; the menu keeps it alive while open.
+    private final class ActionItem: NSMenuItem {
+        private let handler: () -> Void
+
+        init(title: String, handler: @escaping () -> Void) {
+            self.handler = handler
+            super.init(title: title, action: #selector(run), keyEquivalent: "")
+            target = self
         }
 
-        @objc private func pickService(_ sender: NSMenuItem) {
-            guard let raw = sender.representedObject as? String,
-                  let id = TranslationProviderID(rawValue: raw) else {
-                return
-            }
-            parent.onSwitch(id)
+        required init(coder: NSCoder) {
+            fatalError("init(coder:) is not used")
         }
 
-        @objc private func addAll(_ sender: NSMenuItem) {
-            parent.onAddAll()
+        @objc private func run() {
+            handler()
         }
     }
 }

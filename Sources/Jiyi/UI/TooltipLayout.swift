@@ -20,4 +20,16 @@ final class TooltipLayout: ObservableObject {
     /// `.infinity` means "no cap" — used during the very first layout pass
     /// before the controller has measured the screen.
     @Published var maxContentHeight: CGFloat = .infinity
+    enum Entrance: Equatable {
+        /// Off screen: the chrome waits at its starting scale.
+        case hidden
+        /// On screen; `animated` plays the spring, otherwise it snaps.
+        case shown(animated: Bool)
+    }
+
+    /// Drives the entrance spring. A new window starts hidden.
+    @Published var entrance: Entrance = .hidden
+    /// The corner the window grows from as it appears: the one nearest the
+    /// text it translates.
+    @Published var appearAnchor: UnitPoint = .topLeading
 }

@@ -37,6 +37,14 @@ struct TranslationResultView: View {
     @State private var sourceExpanded = false
     @State private var othersExpanded = true
     @State private var lastSeenTranslationGeneration = 0
+    /// A new window starts at the entrance's starting scale; see `entrance`.
+    @State private var entranceScale: CGFloat = 0.94
+    /// Natural content height of the visible chrome (true) and of the hidden
+    /// measuring copy (false), deciding whether each needs to scroll.
+    @State private var naturalHeights: [Bool: CGFloat] = [:]
+    /// The translation whose changes may animate; see `transitionKey`.
+    @State private var animatedGeneration = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var inputFocused: Bool
 
     private var typography: TooltipTypography {
@@ -57,12 +65,26 @@ struct TranslationResultView: View {
         ZStack(alignment: .topLeading) {
             chrome(descriptionExpanded: descriptionExpanded, sourceExpanded: sourceExpanded,
                    othersExpanded: othersExpanded, isVisible: true)
+                // A new translation replaces the last one outright; animating
+                // that cross-faded the old text into the new placeholders.
+                .transaction { transaction in
+                    if viewModel.translationGeneration != animatedGeneration {
+                        transaction.animation = nil
+                        transaction.disablesAnimations = true
+                    }
+                }
+                // Within one translation, results arriving, failing or being
+                // switched move the whole chrome, glass included.
+                .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.88), value: transitionKey)
+                // The entrance grows from the corner nearest the text.
+                .scaleEffect(entranceScale, anchor: layout.appearAnchor)
 
             // An invisible copy with everything expanded keeps the window at
             // the expanded size while only the visible chrome animates, so
             // the NSPanel never has to follow a disclosure frame by frame.
             if hasDisclosure {
                 chrome(descriptionExpanded: true, sourceExpanded: true, othersExpanded: true, isVisible: false)
+                    .environment(\.isTooltipMeasuringCopy, true)
                     .opacity(0)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -70,10 +92,20 @@ struct TranslationResultView: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .readSize(onContentSizeChange)
+        // Pinned to the top: while a shrink is deferred the window is briefly
+        // taller than the content, which SwiftUI would otherwise center.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .environment(\.tooltipTypography, typography)
+        .onChange(of: viewModel.translationGeneration) { _, generation in
+            animatedGeneration = generation
+        }
         .onAppear {
+            animatedGeneration = viewModel.translationGeneration
             sourceExpanded = viewModel.configuration.alwaysShowSource
             othersExpanded = !viewModel.configuration.foldsOtherResults
+        }
+        .onReceive(layout.$entrance) { entrance in
+            apply(entrance)
         }
         .onReceive(viewModel.$state) { state in
             syncExpansion(for: state)
@@ -92,10 +124,7 @@ struct TranslationResultView: View {
         othersExpanded showOthers: Bool,
         isVisible: Bool
     ) -> some View {
-        // The scroll view takes the content's natural height and only
-        // scrolls once that exceeds the room left on screen.
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+        let stack = VStack(alignment: .leading, spacing: 10) {
                 header(sourceExpanded: showSource)
                 sourceArea(sourceExpanded: showSource, isVisible: isVisible)
                 // A result and the same result under its editor take the same
@@ -112,8 +141,21 @@ struct TranslationResultView: View {
             .padding(.top, 10)
             .padding(.bottom, isInput ? 10 : 14)
             .frame(width: preferredTooltipWidth, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                naturalHeights[isVisible] = height
+            }
+        // A scroll view only when the content is taller than the room left on
+        // screen. It is backed by NSScrollView, inside which SwiftUI doesn't
+        // animate layout, so results landing jumped instead of sliding.
+        let overflows = (naturalHeights[isVisible] ?? 0) > layout.maxContentHeight
+        return Group {
+            if overflows {
+                ScrollView { stack }
+                    .frame(height: layout.maxContentHeight)
+            } else {
+                stack
+            }
         }
-        .frame(maxHeight: layout.maxContentHeight)
         .fixedSize(horizontal: true, vertical: true)
         .modifier(TooltipSurface(accentBorder: isPinnedNote))
         .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
@@ -122,6 +164,57 @@ struct TranslationResultView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(isPinnedNote ? L.pick("Translation note", "翻译便签") : L.pick("Translation", "翻译"))
         .accessibilityIdentifier(isPinnedNote ? "tooltip.note" : "tooltip")
+    }
+
+    /// A slight spring from 94 % while the window fades in. The starting
+    /// scale is set while the window is hidden, so the first visible frame
+    /// is already small. Reduce Motion keeps the fade alone.
+    private func apply(_ entrance: TooltipLayout.Entrance) {
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        switch entrance {
+        case .hidden:
+            withTransaction(instant) { entranceScale = reduceMotion ? 1 : 0.94 }
+        case .shown(let animated):
+            if animated, !reduceMotion {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.74)) { entranceScale = 1 }
+            } else {
+                withTransaction(instant) { entranceScale = 1 }
+            }
+        }
+    }
+
+    /// Changes only when a result changes phase (loading, streaming, done,
+    /// failed) or rows come and go, not on every streamed token, so the
+    /// chrome animates arrivals without re-animating each new word.
+    private var transitionKey: [Int] {
+        func phase(_ state: SegmentState) -> Int {
+            switch state {
+            case .loading: return 0
+            case .streaming: return 1
+            case .success: return 2
+            case .failure: return 3
+            }
+        }
+        switch viewModel.state {
+        case .text(let segments):
+            let dictionary: Int
+            switch segments.dictionary?.state {
+            case .none: dictionary = 0
+            case .loading: dictionary = 1
+            case .success: dictionary = 2
+            }
+            let rows = segments.allSegments.map { segment in
+                phase(segment.state) * 10 + (TranslationProviderID.allCases.firstIndex(of: segment.id) ?? 0)
+            }
+            return [1, dictionary] + rows
+        case .input: return [2]
+        case .screenshotLoading: return [3]
+        case .screenshotStreaming: return [4]
+        case .screenshotSuccess: return [5]
+        case .failure: return [6]
+        case .idle: return [0]
+        }
     }
 
     /// The result on screen: the translation itself, or, while its original
@@ -171,6 +264,13 @@ struct TranslationResultView: View {
     /// The whole strip drags the window; its buttons sit above the handle.
     private func header(sourceExpanded showSource: Bool) -> some View {
         HStack(spacing: 8) {
+            // A note's close button sits where a Mac window keeps it, so
+            // pinning never pushes the pin away from under the pointer.
+            if isPinnedNote {
+                headerButton("xmark.circle.fill", isProminent: true, label: L.pick("Close", "关闭"), id: "tooltip.close", action: onClose)
+                    .padding(.leading, -6)
+                    .padding(.trailing, -4)
+            }
             Text(headerTitle)
                 .font(typography.label)
                 .foregroundStyle(.secondary)
@@ -187,15 +287,20 @@ struct TranslationResultView: View {
                         onRefresh(viewModel.state.sourceText)
                     }
                 }
-                if isPinnedNote {
-                    headerButton("pin.slash", label: L.pick("Unpin", "取消固定"), id: "tooltip.unpin", action: onUnpin)
-                } else if canPin {
-                    headerButton("pin", label: L.pick("Pin as Note", "固定为便签"), id: "tooltip.pin", action: onPin)
+                if isPinnedNote || canPin {
+                    // One button in both states, so pinning animates: the pin
+                    // fills, like any control that is on, and leans in.
+                    headerButton(
+                        isPinnedNote ? "pin.fill" : "pin",
+                        tilt: isPinnedNote ? 45 : 0,
+                        replacesSymbol: false,
+                        label: isPinnedNote ? L.pick("Unpin", "取消固定") : L.pick("Pin as Note", "固定为便签"),
+                        id: "tooltip.pin",
+                        action: isPinnedNote ? onUnpin : onPin
+                    )
+                    .accessibilityValue(isPinnedNote ? L.pick("Pinned", "已固定") : "")
                 }
-                headerButton("gearshape", label: L.pick("Settings", "设置"), id: "tooltip.settings", action: onOpenSettings)
-                if isPinnedNote {
-                    headerButton("xmark", label: L.pick("Close", "关闭"), id: "tooltip.close", action: onClose)
-                }
+                headerButton("gearshape", motion: .spin, label: L.pick("Settings", "设置"), id: "tooltip.settings", action: onOpenSettings)
             }
             .padding(.trailing, -6)
         }
@@ -244,13 +349,22 @@ struct TranslationResultView: View {
 
     private func headerButton(
         _ systemName: String,
+        motion: ResultGlyph.Motion = .none,
+        tilt: Double = 0,
+        replacesSymbol: Bool = true,
+        isProminent: Bool = false,
         label: String,
         id: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: typography.iconSize + 1, weight: .medium))
+            ResultGlyph(
+                systemName: systemName,
+                motion: motion,
+                tilt: tilt,
+                replacesSymbol: replacesSymbol,
+                isProminent: isProminent
+            )
         }
         .buttonStyle(TooltipIconButtonStyle())
         .help(label)
@@ -297,26 +411,30 @@ struct TranslationResultView: View {
     /// becomes editable when clicked, in place: taking keyboard focus as soon
     /// as it shows would pull typing away from the app the user is in.
     private func sourceBlock(_ segments: TextSegments) -> some View {
-        Button {
-            onEditSource(segments.source, segments)
-        } label: {
-            SourceBox {
-                Text(segments.source)
-                    .font(typography.source)
-                    .foregroundStyle(.primary)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, editorTextInset)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } footer: {
-                sourceHint(L.pick("Click to edit", "点击编辑"))
-            }
-            .contentShape(Rectangle())
+        SourceBox {
+            Text(segments.source)
+                .font(typography.source)
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, editorTextInset)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel(L.pick("Original: \(segments.source)", "原文：\(segments.source)"))
+                .accessibilityHint(L.pick("Opens the original for editing", "打开原文进行编辑"))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { onEditSource(segments.source, segments) }
+                .accessibilityIdentifier("tooltip.source")
+        } footer: {
+            sourceHint(L.pick("Click to edit", "点击编辑"))
+            SpeakButton(
+                text: segments.source,
+                id: "source|\(segments.source)",
+                label: L.pick("Read Original Aloud", "朗读原文")
+            )
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(L.pick("Original: \(segments.source)", "原文：\(segments.source)"))
-        .accessibilityHint(L.pick("Opens the original for editing", "打开原文进行编辑"))
-        .accessibilityIdentifier("tooltip.source")
+        // The whole box opens the editor; the speak button keeps its click.
+        .contentShape(Rectangle())
+        .onTapGesture { onEditSource(segments.source, segments) }
     }
 
     private func sourceHint(_ text: String) -> some View {
@@ -377,12 +495,9 @@ struct TranslationResultView: View {
         }
     }
 
-    /// Segments in the user's service order.
+    /// Segments in display order (see `TextSegments.ordered(by:)`).
     private func orderedSegments(_ segments: TextSegments) -> [ProviderSegment] {
-        let order = viewModel.configuration.serviceOrder
-        return segments.allSegments.sorted { a, b in
-            (order.firstIndex(of: a.id.rawValue) ?? .max) < (order.firstIndex(of: b.id.rawValue) ?? .max)
-        }
+        segments.ordered(by: viewModel.configuration.serviceOrder)
     }
 
     /// The main result: the first service in order that hasn't failed, so a
@@ -434,7 +549,8 @@ struct TranslationResultView: View {
                         prominence: .primary,
                         controls: interactive ? controls(for: primary, segments: segments) : nil,
                         aiOptions: aiOptions(for: primary, source: segments.source, expanded: expanded),
-                        isSnapshot: false
+                        isSnapshot: false,
+                        expectedLines: expectedResultLines(for: segments.source)
                     )
                 }
                 if !others.isEmpty {
@@ -455,6 +571,22 @@ struct TranslationResultView: View {
                 }
             }
         }
+    }
+
+    /// A translation runs about as long as its source; estimate the main
+    /// result's line count from the source's length against the line width.
+    private func expectedResultLines(for source: String) -> Int {
+        let lines = source.split(separator: "\n", omittingEmptySubsequences: true)
+        let width = preferredTooltipWidth - 2 * horizontalInset
+        // How many full-width characters fit on a line of the main result.
+        let perLine = max(1, width / (typography.base + 3))
+        // An English character becomes about 0.4 of a Chinese one; a Chinese
+        // character becomes about 1.3 full widths of English.
+        let estimate = lines.reduce(0) { total, line in
+            let weight = line.unicodeScalars.reduce(0.0) { $0 + ($1.value < 0x2E80 ? 0.42 : 1.3) }
+            return total + max(1, Int((CGFloat(weight) / perLine).rounded(.up)))
+        }
+        return min(3, max(1, estimate))
     }
 
     private func title(for segment: ProviderSegment) -> String {
@@ -495,11 +627,7 @@ struct TranslationResultView: View {
     /// result that is still loading so a miss that falls back to translation
     /// doesn't change the window.
     private var dictionaryLoadingRow: some View {
-        ProgressView()
-            .controlSize(.small)
-            .scaleEffect(0.9)
-            .frame(height: typography.base + 6)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        SkeletonLines(widths: [0.45, 0.9, 0.6], lineHeight: (typography.base + 3) * 1.25)
             .accessibilityLabel(L.pick("Looking up", "正在查词"))
     }
 

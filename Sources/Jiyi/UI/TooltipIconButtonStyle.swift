@@ -1,12 +1,18 @@
 import SwiftUI
 
-/// Icon buttons in the tooltip footer: a quiet glyph that gains a rounded
-/// backing under the pointer and dims while pressed, so each one reads as a
-/// button without drawing a bezel around every icon.
+/// Every icon button in the tooltip: a quiet glyph that brightens and gains
+/// a rounded backing under the pointer and darkens while pressed, so each
+/// reads as a button without a bezel around every icon.
 struct TooltipIconButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         TooltipIconButtonBody(configuration: configuration)
     }
+}
+
+extension EnvironmentValues {
+    /// True inside a tooltip icon button while it is pressed, so its glyph
+    /// can play a click motion (see `ResultGlyph.Motion`).
+    @Entry var tooltipButtonPressed = false
 }
 
 private struct TooltipIconButtonBody: View {
@@ -14,16 +20,19 @@ private struct TooltipIconButtonBody: View {
 
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.tooltipTypography) private var typography
     @State private var hovering = false
 
     var body: some View {
+        let hit = ResultIconStyle.hit(for: typography.glyphSize)
         configuration.label
             .foregroundStyle(hovering && isEnabled ? .primary : .secondary)
-            .frame(width: 24, height: 24)
+            .frame(width: hit, height: hit)
             .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                RoundedRectangle(cornerRadius: hit * 0.3, style: .continuous)
                     .fill(Color.primary.opacity(configuration.isPressed ? 0.14 : (hovering ? 0.08 : 0)))
             )
+            .environment(\.tooltipButtonPressed, configuration.isPressed)
             .contentShape(Rectangle())
             .opacity(isEnabled ? 1 : 0.4)
             .onHover { hovering = $0 }

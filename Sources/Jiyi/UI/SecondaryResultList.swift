@@ -24,7 +24,10 @@ struct SecondaryResultList: View {
                 foldButton
             }
             if !canFold || expanded {
-                ForEach(segments) { segment in
+                // Keyed by place: a switched service takes over its row in
+                // place (see `TextSegments.displayOrder`), so the row stays
+                // the same view and its switch button can turn.
+                ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
                     ResultRow(
                         segment: segment,
                         title: title(segment),

@@ -481,6 +481,7 @@ final class TranslatorViewModel: ObservableObject {
             state: initialState
         )
 
+        segments.displayOrder = segments.ordered(by: configuration.serviceOrder).map { $0.id == oldID ? newID : $0.id }
         if newID == .ai {
             segments.api.removeAll { $0.id == oldID }
             segments.ai = replacement
@@ -551,6 +552,8 @@ final class TranslatorViewModel: ObservableObject {
         }
         guard !pending.isEmpty else { return }
 
+        segments.displayOrder = segments.ordered(by: configuration.serviceOrder).map(\.id)
+            + pending.map(\.segment.id)
         for item in pending {
             if item.segment.id == .ai {
                 segments.ai = item.segment
@@ -1141,6 +1144,10 @@ struct TextSegments: Equatable {
     /// miss the view model starts the providers; on a hit the card stands
     /// alone.
     var dictionaryFirst: Bool = false
+    /// Row order once services were switched or added in this translation:
+    /// a replacement takes the place of the row it replaced, additions go
+    /// last. Empty until then, which means "in service order".
+    var displayOrder: [TranslationProviderID] = []
 
     /// "English → 简体中文" for the tooltip header; nil when nothing is known.
     var languagePairLabel: String? {
@@ -1163,6 +1170,17 @@ struct TextSegments: Equatable {
     var allSegments: [ProviderSegment] {
         if let ai = ai { return api + [ai] }
         return api
+    }
+
+    /// Every segment in display order: `displayOrder` when set, else the
+    /// user's service order.
+    func ordered(by serviceOrder: [String]) -> [ProviderSegment] {
+        let keys = displayOrder.isEmpty
+            ? serviceOrder.compactMap(TranslationProviderID.init(rawValue:))
+            : displayOrder
+        return allSegments.sorted { a, b in
+            (keys.firstIndex(of: a.id) ?? .max) < (keys.firstIndex(of: b.id) ?? .max)
+        }
     }
 }
 

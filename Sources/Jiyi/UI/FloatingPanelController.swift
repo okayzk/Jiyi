@@ -101,8 +101,12 @@ final class FloatingPanelController {
         ensureSized()
 
         let topLeft = TooltipPlacement.topLeft(for: anchor, size: panel.frame.size)
-        if !panel.isVisible || !animated {
-            panel.alphaValue = animated ? 0 : 1
+        let entering = !panel.isVisible && animated
+        if entering {
+            tooltipLayout.appearAnchor = TooltipPlacement.growthAnchor(
+                for: anchor, topLeft: topLeft, size: panel.frame.size
+            )
+            panel.alphaValue = 0
         }
         panel.setFrameTopLeftPoint(topLeft)
         placementAnchor = anchor
@@ -116,14 +120,21 @@ final class FloatingPanelController {
             panel.orderFrontRegardless()
         }
 
-        if animated, panel.alphaValue < 1 {
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.16
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                panel.animator().alphaValue = 1
+        if entering {
+            // One run-loop turn later, once SwiftUI has drawn the new state:
+            // fading in at once showed the last translation for a frame.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let panel = self.livePanel, panel.isVisible else { return }
+                self.tooltipLayout.entrance = .shown(animated: true)
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.16
+                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    panel.animator().alphaValue = 1
+                }
             }
         } else {
             panel.alphaValue = 1
+            tooltipLayout.entrance = .shown(animated: false)
         }
 
         startDismissalMonitors()
@@ -136,9 +147,12 @@ final class FloatingPanelController {
         }
         stopDismissalMonitors()
         stopPanelMoveObserver()
-        guard let livePanel else { return }
+        guard let livePanel, livePanel.isVisible else { return }
+        TooltipSpeaker.stopAll()
         livePanel.allowsKeyStatus = false
         livePanel.orderOut(nil)
+        // Ready the next entrance while nobody sees the window.
+        tooltipLayout.entrance = .hidden
     }
 
     /// Esc handler fed by the global hotkey tap. After ⌥D the panel is
@@ -318,10 +332,12 @@ final class FloatingPanelController {
             return
         }
         lastAppliedContentSize = newSize
-        livePanel.setContentSize(newSize)
-        replaceIfOffScreen(livePanel)
-        // The panel is top-anchored, so its bottom edge may have moved.
-        updateMaxContentHeight()
+        livePanel.followContentSize(newSize) { [weak self, weak livePanel] in
+            guard let self, let livePanel else { return }
+            self.replaceIfOffScreen(livePanel)
+            // The panel is top-anchored, so its bottom edge may have moved.
+            self.updateMaxContentHeight()
+        }
     }
 
     /// The tooltip is placed with the size it has when it opens; content

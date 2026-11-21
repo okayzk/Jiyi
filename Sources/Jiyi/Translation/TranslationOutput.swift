@@ -59,8 +59,13 @@ enum TranslationOutputParser {
         }
         // Model didn't emit any tag yet (or doesn't follow the protocol) —
         // fall back to whatever it's saying so the user isn't staring at a
-        // blank panel.
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        // blank panel. A response that is only the start of our own tags
+        // ("<jiyi-res", or `<jiyi-translatable>` arriving first) is not text
+        // yet: showing it flashed raw markup before every AI result.
+        var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("<jiyi") || "<jiyi-result>".hasPrefix(trimmed) {
+            trimmed = ""
+        }
         return TranslationOutput(
             result: trimmed,
             items: trimmed.isEmpty ? [] : [trimmed],

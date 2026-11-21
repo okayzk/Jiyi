@@ -10,6 +10,8 @@ final class TooltipPanel: NSPanel {
     var allowsKeyStatus = false
     override var canBecomeKey: Bool { allowsKeyStatus }
 
+    private var pendingShrink: DispatchWorkItem?
+
     static func make() -> TooltipPanel {
         let panel = TooltipPanel(
             contentRect: NSRect(x: 0, y: 0, width: 320, height: 100),
@@ -55,6 +57,25 @@ final class TooltipPanel: NSPanel {
             if let found = firstTextView(in: subview) { return found }
         }
         return nil
+    }
+
+    /// Follows a SwiftUI size change. Growing applies at once; shrinking
+    /// waits for the content's transition to finish, so the window doesn't
+    /// clip chrome that is still animating to its smaller size.
+    func followContentSize(_ size: NSSize, then completion: @escaping () -> Void) {
+        pendingShrink?.cancel()
+        pendingShrink = nil
+        guard isVisible, size.height < frame.height - 0.5 else {
+            setContentSize(size)
+            completion()
+            return
+        }
+        let work = DispatchWorkItem { [weak self] in
+            self?.setContentSize(size)
+            completion()
+        }
+        pendingShrink = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
     }
 
     override func setContentSize(_ newSize: NSSize) {

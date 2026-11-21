@@ -15,6 +15,7 @@ struct DictionaryCard: View {
     @Environment(\.tooltipTypography) private var typography
     @State private var expanded = false
     @StateObject private var speaker = DictionarySpeaker()
+    @ObservedObject private var voice = TooltipSpeaker.shared
 
     private let collapsedSenseGroups = 2
     private let collapsedMeaningsPerGroup = 3
@@ -88,11 +89,14 @@ struct DictionaryCard: View {
 
     private func pronunciationButton(_ phonetic: DictionaryEntry.Phonetic?) -> some View {
         Button {
-            speaker.play(phonetic, text: entry.headword)
+            speaker.toggle(phonetic, text: entry.headword)
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "speaker.wave.2.fill")
-                    .font(typography.scaledFont(11, weight: .semibold))
+                SpeakerGlyph(
+                    isSpeaking: speaker.playingAccent == phonetic?.accent && speaker.playingAccent != nil
+                        || voice.speakingID == DictionarySpeaker.speechID(accent: phonetic?.accent, text: entry.headword),
+                    size: typography.scaled(11)
+                )
                 if let phonetic {
                     Text("\(phonetic.accent) /\(phonetic.text)/")
                         .font(typography.scaledFont(12))

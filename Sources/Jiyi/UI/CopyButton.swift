@@ -28,13 +28,13 @@ struct CopyButton: View {
             }
         } label: {
             ResultGlyph(
-                systemName: copied ? "checkmark" : "doc.on.doc",
-                tint: copied ? AnyShapeStyle(Color.green) : AnyShapeStyle(ResultIconStyle.tint)
+                systemName: copied ? "checkmark" : "square.on.square",
+                tint: copied ? .green : nil
             )
             .opacity(isVisible || copied ? 1 : 0)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isVisible)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(TooltipIconButtonStyle())
         .help(copied ? L.pick("Copied", "已复制") : tooltip)
         .accessibilityLabel(copied ? L.pick("Copied", "已复制") : tooltip)
     }

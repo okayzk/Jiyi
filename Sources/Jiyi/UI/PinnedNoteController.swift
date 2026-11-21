@@ -103,6 +103,7 @@ final class PinnedNoteController {
     func close() {
         stopObserving()
         session.cancelActiveTranslations()
+        TooltipSpeaker.stopAll()
         panel.orderOut(nil)
         onUserClose?()
     }
@@ -136,8 +137,9 @@ final class PinnedNoteController {
             return
         }
         lastAppliedContentSize = size
-        panel.setContentSize(size)
-        updateMaxContentHeight()
+        panel.followContentSize(size) { [weak self] in
+            self?.updateMaxContentHeight()
+        }
     }
 
     private func updateMaxContentHeight() {

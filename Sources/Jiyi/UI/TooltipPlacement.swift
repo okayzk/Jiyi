@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// Where the live tooltip goes on screen. Web-style flip: turn the anchor
 /// into a rect, then try right → below → above → left and take the first
@@ -33,6 +34,19 @@ enum TooltipPlacement {
         // area and clamp it to keep at least an edge visible.
         let best = candidates.max(by: { onScreenArea(topLeft: $0, size: size, frame: visible) < onScreenArea(topLeft: $1, size: size, frame: visible) }) ?? candidates[0]
         return clamp(topLeft: best, size: size, frame: visible)
+    }
+
+    /// The window corner nearest the anchor, which the entrance grows from.
+    static func growthAnchor(for anchor: FloatingPanelAnchor, topLeft: NSPoint, size: NSSize) -> UnitPoint {
+        let rect = anchorRect(for: anchor)
+        let isLeft = topLeft.x + size.width <= rect.minX + 1
+        let isAbove = topLeft.y - size.height >= rect.maxY - 1
+        switch (isLeft, isAbove) {
+        case (false, false): return .topLeading
+        case (true, false): return .topTrailing
+        case (false, true): return .bottomLeading
+        case (true, true): return .bottomTrailing
+        }
     }
 
     private static func anchorRect(for anchor: FloatingPanelAnchor) -> NSRect {

@@ -1,20 +1,32 @@
 import AVFoundation
+import Combine
 
-/// Tiny `AVSpeechSynthesizer` wrapper used by tooltip footers to pronounce
-/// the source text when the phonetic pill is tapped. Picks a voice whose
-/// language matches the detected language of the text.
+/// Reads text aloud with a system voice matching the text's language. The
+/// tooltip's speak buttons share `shared`, so only one thing speaks at a time
+/// and each button can tell whether it is the one speaking (`speakingID`).
 @MainActor
-final class TooltipSpeaker {
-    private let synthesizer = AVSpeechSynthesizer()
+final class TooltipSpeaker: NSObject, ObservableObject {
+    static let shared = TooltipSpeaker()
 
-    func speak(_ text: String) {
-        speak(text, language: nil)
+    /// The ID passed to the utterance in progress; nil when silent.
+    @Published private(set) var speakingID: String?
+
+    private let synthesizer = AVSpeechSynthesizer()
+    private var currentUtterance: AVSpeechUtterance?
+
+    override init() {
+        super.init()
+        synthesizer.delegate = self
+    }
+
+    func speak(_ text: String, id: String? = nil) {
+        speak(text, language: nil, id: id)
     }
 
     /// Speak with an explicit BCP-47 language when the caller knows the
     /// accent (dictionary UK/US labels). Falls back to detected-language
     /// voice selection when no matching voice is installed.
-    func speak(_ text: String, language: String?) {
+    func speak(_ text: String, language: String?, id: String? = nil) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         synthesizer.stopSpeaking(at: .immediate)
@@ -25,11 +37,40 @@ final class TooltipSpeaker {
             utterance.voice = Self.voice(for: trimmed)
         }
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.9
+        currentUtterance = utterance
+        speakingID = id
         synthesizer.speak(utterance)
     }
 
     func stop() {
         synthesizer.stopSpeaking(at: .immediate)
+        currentUtterance = nil
+        speakingID = nil
+    }
+
+    /// Posted by `stopAll()` so other players (dictionary audio) stop too.
+    static let stopAllNotification = Notification.Name("JiyiStopSpeaking")
+
+    /// Silences every voice and audio clip the tooltip started; called when
+    /// a tooltip or note closes.
+    static func stopAll() {
+        shared.stop()
+        NotificationCenter.default.post(name: stopAllNotification, object: nil)
+    }
+
+    /// Speaks `text`, or stops if `id` is already speaking.
+    func toggle(_ text: String, id: String) {
+        if speakingID == id {
+            stop()
+        } else {
+            speak(text, id: id)
+        }
+    }
+
+    private func finished(_ utterance: AVSpeechUtterance) {
+        guard utterance === currentUtterance else { return }
+        currentUtterance = nil
+        speakingID = nil
     }
 
     /// Detected tags look like "en" / "zh-Hans" while installed voices are
@@ -48,5 +89,15 @@ final class TooltipSpeaker {
         }
         return AVSpeechSynthesisVoice.speechVoices()
             .first { $0.language.hasPrefix(primary + "-") || $0.language == primary }
+    }
+}
+
+extension TooltipSpeaker: AVSpeechSynthesizerDelegate {
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        Task { @MainActor in self.finished(utterance) }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        Task { @MainActor in self.finished(utterance) }
     }
 }
