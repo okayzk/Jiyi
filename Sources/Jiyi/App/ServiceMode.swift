@@ -3,8 +3,9 @@ import Foundation
 /// How a translation service takes part, as the settings list offers it:
 /// used on every translation, only when picked from a result's switch menu,
 /// or not at all. Stored as the service's on/off state plus its membership
-/// in `defaultProviderIDs`.
-enum ServiceMode: String, CaseIterable, Identifiable {
+/// in `defaultProviderIDs`. Dictionary sources use the same three modes
+/// (see `DictionarySourceSetting`).
+enum ServiceMode: String, Codable, CaseIterable, Identifiable {
     case automatic
     case onDemand
     case off

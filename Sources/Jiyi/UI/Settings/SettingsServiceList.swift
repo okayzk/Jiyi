@@ -11,45 +11,21 @@ struct SettingsServiceList: View {
 
     @ObservedObject private var health = ProviderHealthMonitor.shared
 
-    private let rowHeight: CGFloat = 44
-
     var body: some View {
         let services = draft.orderedServices
-        List {
-            ForEach(services, id: \.self) { kind in
-                row(kind, index: services.firstIndex(of: kind) ?? 0, count: services.count)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .overlay(alignment: .bottom) {
-                        if kind != services.last {
-                            // Same span as the other groups' dividers.
-                            Divider()
-                        }
-                    }
-            }
-            .onMove { source, destination in
-                draft.moveServices(fromOffsets: source, toOffset: destination)
-                save()
-            }
+        SettingsReorderableList(items: services, onMove: { source, destination in
+            draft.moveServices(fromOffsets: source, toOffset: destination)
+            save()
+        }) { kind, index in
+            row(kind, index: index)
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .scrollDisabled(true)
-        .frame(height: CGFloat(services.count) * rowHeight)
-        // AppKit's table cells pad each row by about 9 pt; cancel it so the
-        // rows line up with the other groups' edges.
-        .padding(.horizontal, -9)
         .onAppear { health.checkAPIProviders() }
     }
 
-    private func row(_ kind: TranslationProviderID, index: Int, count: Int) -> some View {
+    private func row(_ kind: TranslationProviderID, index: Int) -> some View {
         let name = serviceName(kind)
         return HStack(spacing: 10) {
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
+            SettingsDragHandle()
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     Text(name)
@@ -79,8 +55,6 @@ struct SettingsServiceList: View {
                   : "")
             .accessibilityIdentifier("settings.translation.service.\(kind.rawValue)")
         }
-        .frame(height: rowHeight)
-        .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
         .accessibilityLabel(name)
         .accessibilityAction(named: L.pick("Move Up", "上移")) { move(from: index, by: -1) }

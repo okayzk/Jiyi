@@ -48,9 +48,8 @@ struct AppConfiguration: Codable, Equatable {
     /// service, all available services are used so a translation never
     /// silently produces zero rows.
     var defaultProviderIDs: [String]
-    /// Show a dictionary card for eligible single words / fixed phrases.
-    /// Youdao's keyless web dictionary is the primary source; the macOS
-    /// system dictionary is the offline fallback. On by default so the
+    /// Show a dictionary card for eligible single words / fixed phrases,
+    /// from the sources in `dictionarySources`. On by default so the
     /// feature works without setup — the settings page documents the
     /// network/privacy trade-off.
     var dictionaryEnabled: Bool
@@ -61,6 +60,8 @@ struct AppConfiguration: Codable, Equatable {
     /// Maximum number of whitespace-separated words that still count as a
     /// dictionary lookup (1...4). Longer input is translated normally only.
     var dictionaryMaxWords: Int
+    /// Every dictionary source once, in lookup order, with its mode.
+    var dictionarySources: [DictionarySourceSetting]
 
     // MARK: - AI provider config
     var baseURL: String
@@ -192,7 +193,8 @@ struct AppConfiguration: Codable, Equatable {
         foldsOtherResults: false,
         dictionaryEnabled: true,
         dictionarySkipsTranslation: true,
-        dictionaryMaxWords: 4
+        dictionaryMaxWords: 4,
+        dictionarySources: DictionarySourceSetting.defaults
     )
 
     static let storageKey = "jiyi.configuration.v1"
@@ -232,7 +234,8 @@ struct AppConfiguration: Codable, Equatable {
         defaultProviderIDs: [String] = AppConfiguration.defaultProviderIDs,
         dictionaryEnabled: Bool = true,
         dictionarySkipsTranslation: Bool = true,
-        dictionaryMaxWords: Int = 4
+        dictionaryMaxWords: Int = 4,
+        dictionarySources: [DictionarySourceSetting] = DictionarySourceSetting.defaults
     ) {
         self.aiEnabled = aiEnabled
         self.apiProviders = apiProviders
@@ -269,6 +272,7 @@ struct AppConfiguration: Codable, Equatable {
         self.dictionaryEnabled = dictionaryEnabled
         self.dictionarySkipsTranslation = dictionarySkipsTranslation
         self.dictionaryMaxWords = min(4, max(1, dictionaryMaxWords))
+        self.dictionarySources = DictionarySourceSetting.healed(dictionarySources)
     }
 
     init(from decoder: Decoder) throws {
@@ -321,6 +325,12 @@ struct AppConfiguration: Codable, Equatable {
             ?? defaults.dictionarySkipsTranslation
         dictionaryMaxWords = min(4, max(1, try container.decodeIfPresent(Int.self, forKey: .dictionaryMaxWords)
             ?? defaults.dictionaryMaxWords))
+        // `try?`: a source this build doesn't know (saved by a newer one)
+        // must not fail the whole configuration.
+        dictionarySources = DictionarySourceSetting.healed(
+            (try? container.decodeIfPresent([DictionarySourceSetting].self, forKey: .dictionarySources))
+                ?? defaults.dictionarySources
+        )
 
         baseURL = try container.decodeIfPresent(String.self, forKey: .baseURL) ?? defaults.baseURL
         apiKey = try container.decodeIfPresent(String.self, forKey: .apiKey) ?? defaults.apiKey

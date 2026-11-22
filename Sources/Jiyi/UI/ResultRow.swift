@@ -277,7 +277,7 @@ struct ResultRow: View {
                     onSwitch: controls.onSwitch,
                     onAddAll: controls.onAddAll,
                     displayName: controls.displayName,
-                    serviceID: segment.id
+                    current: segment.id
                 )
             }
         }

@@ -1,12 +1,5 @@
 import Foundation
 
-/// Source of a dictionary lookup. The card labels this so the user knows
-/// whether the data came from the network or the local system dictionary.
-enum DictionarySource: String, Codable, Equatable {
-    case youdao
-    case apple
-}
-
 /// Normalized dictionary payload shared by the Youdao web dictionary and the
 /// macOS system dictionary fallback. The UI never has to know which source
 /// produced it.

@@ -220,6 +220,7 @@ struct TranslationResultView: View {
             case .none: dictionary = 0
             case .loading: dictionary = 1
             case .success: dictionary = 2
+            case .notFound: dictionary = 3
             }
             let rows = segments.allSegments.map { segment in
                 phase(segment.state) * 10 + (TranslationProviderID.allCases.firstIndex(of: segment.id) ?? 0)
@@ -530,6 +531,7 @@ struct TranslationResultView: View {
             switch segments.dictionary?.state {
             case .loading: return nil
             case .success(let entry): return TooltipAnnouncement.text(for: entry)
+            case .notFound(let source): return L.pick("No entry in \(source.displayName)", "\(source.displayName)里没有这个词")
             case .none: break
             }
             guard let primary = primarySegment(in: orderedSegments(segments)) else { return nil }
@@ -569,26 +571,30 @@ struct TranslationResultView: View {
         interactive: Bool = true
     ) -> some View {
         let ordered = orderedSegments(segments)
-        let dictionaryEntry: DictionaryEntry? = {
-            if let dictionary = segments.dictionary, case .success(let entry) = dictionary.state {
-                return entry
-            }
-            return nil
-        }()
-        // With a dictionary entry the card is the answer; every translation
-        // is then secondary.
-        let primary = dictionaryEntry == nil ? primarySegment(in: ordered) : nil
+        let card = dictionaryCard(segments)
+        // With a dictionary card the card is the answer; every translation
+        // is then secondary, also while a switched source looks up or has no
+        // entry, so the translations don't move with the switch.
+        let primary = card == nil ? primarySegment(in: ordered) : nil
         let others = ordered.filter { $0.id != primary?.id }
 
         VStack(alignment: .leading, spacing: typography.scaled(12)) {
-            if let dictionary = segments.dictionary, case .loading = dictionary.state {
+            if let dictionary = segments.dictionary, case .loading = dictionary.state, dictionary.requestedSource == nil {
                 dictionaryLoadingRow
             }
-            if let dictionaryEntry {
-                DictionaryCard(entry: dictionaryEntry)
+            // One branch for every card state, so the card (and its switch)
+            // stays the same view through a switch.
+            if let card {
+                DictionaryCard(
+                    headword: card.headword,
+                    source: card.source,
+                    content: card.content,
+                    switchTargets: interactive ? dictionarySwitchTargets(from: card.source) : [],
+                    onSwitch: { viewModel.switchDictionarySource(to: $0) }
+                )
             }
             if segments.bothDisabled {
-                if dictionaryEntry == nil {
+                if card == nil {
                     emptyState
                 }
             } else {
@@ -604,7 +610,7 @@ struct TranslationResultView: View {
                     )
                 }
                 if !others.isEmpty {
-                    if primary != nil || dictionaryEntry != nil {
+                    if primary != nil || card != nil {
                         Divider()
                     }
                     SecondaryResultList(
@@ -676,6 +682,29 @@ struct TranslationResultView: View {
     /// Placeholder while a dictionary lookup is in flight, drawn like a
     /// result that is still loading so a miss that falls back to translation
     /// doesn't change the window.
+    /// The dictionary card's headline and content: an entry, a switched
+    /// source still looking up or without an entry. Nil while the automatic
+    /// lookup runs (a plain placeholder) or when there is no card.
+    private func dictionaryCard(
+        _ segments: TextSegments
+    ) -> (headword: String, source: DictionarySource, content: DictionaryCard.Content)? {
+        guard let dictionary = segments.dictionary else { return nil }
+        let query = segments.source.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch dictionary.state {
+        case .success(let entry):
+            return (entry.headword, entry.source, .entry(entry))
+        case .notFound(let source):
+            return (query, source, .notFound)
+        case .loading:
+            return dictionary.requestedSource.map { (query, $0, .loading) }
+        }
+    }
+
+    /// Sources the card can switch to: the others that aren't off.
+    private func dictionarySwitchTargets(from current: DictionarySource) -> [DictionarySource] {
+        viewModel.configuration.availableDictionarySources.filter { $0 != current }
+    }
+
     private var dictionaryLoadingRow: some View {
         SkeletonLines(widths: [0.45, 0.9, 0.6], lineHeight: (typography.base + 3) * 1.25)
             .accessibilityLabel(L.pick("Looking up", "正在查词"))

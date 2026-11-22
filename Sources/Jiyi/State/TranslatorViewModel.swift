@@ -604,9 +604,8 @@ final class TranslatorViewModel: ObservableObject {
     // MARK: - Dictionary lookup
 
     /// Dictionary data is auxiliary: start it in parallel with the normal
-    /// providers, never let it block them, and hide it silently when both
-    /// sources miss. Youdao is the primary source; the macOS system
-    /// dictionary is the single-word offline fallback.
+    /// providers, never let it block them, and hide it silently when every
+    /// automatic source misses (see `DictionarySourceSetting`).
     private func startDictionaryLookupIfNeeded(
         source: String,
         bypassCache: Bool,
@@ -639,48 +638,18 @@ final class TranslatorViewModel: ObservableObject {
         }
     }
 
+    /// Tries the automatic sources in order; the first entry found is the
+    /// card. A source that fails (Youdao offline) counts as a miss.
     private func runDictionaryLookup(
         query: String,
         bypassCache: Bool,
         generation: Int,
         onMiss: (() -> Void)?
     ) async {
-        let cacheKey = DictionaryCache.key(for: query)
-        if !bypassCache, configuration.cacheEnabled,
-           let cached = DictionaryCache.shared.get(key: cacheKey) {
-            updateDictionary(
-                DictionarySegment(state: .success(cached)),
-                generation: generation,
-                clearDictionaryFirst: true
-            )
-            return
-        }
-
-        do {
-            if let entry = try await YoudaoDictionaryService().lookup(query) {
-                try Task.checkCancellation()
-                if configuration.cacheEnabled {
-                    DictionaryCache.shared.put(key: cacheKey, entry: entry)
-                }
-                updateDictionary(
-                    DictionarySegment(state: .success(entry)),
-                    generation: generation,
-                    clearDictionaryFirst: true
-                )
-                return
-            }
-        } catch is CancellationError {
-            return
-        } catch {
-            AppLogger.log("youdao dict failed q=\(query): \(error)")
-        }
-
-        // The system dictionary only has single-word entries; phrases stay
-        // with Youdao. It is fully offline and returns in a few milliseconds.
-        if query.split(whereSeparator: \.isWhitespace).count == 1,
-           let entry = AppleDictionaryService.shared.lookup(query) {
-            if configuration.cacheEnabled {
-                DictionaryCache.shared.put(key: cacheKey, entry: entry)
+        for source in configuration.automaticDictionarySources {
+            guard let entry = await lookUp(query, in: source, bypassCache: bypassCache) else {
+                if Task.isCancelled { return }
+                continue
             }
             updateDictionary(
                 DictionarySegment(state: .success(entry)),
@@ -689,6 +658,7 @@ final class TranslatorViewModel: ObservableObject {
             )
             return
         }
+        guard !Task.isCancelled else { return }
 
         // Dictionary-first mode: keep the loading state until the provider
         // seeding replaces it, so the onMiss handler can see the flag.
@@ -697,6 +667,56 @@ final class TranslatorViewModel: ObservableObject {
             onMiss()
         } else {
             updateDictionary(nil, generation: generation)
+        }
+    }
+
+    /// One source's entry for `query`, from the cache when allowed; nil when
+    /// it has none, fails or the lookup was cancelled.
+    private func lookUp(_ query: String, in source: DictionarySource, bypassCache: Bool) async -> DictionaryEntry? {
+        let cacheKey = DictionaryCache.key(for: query, source: source)
+        if !bypassCache, configuration.cacheEnabled,
+           let cached = DictionaryCache.shared.get(key: cacheKey) {
+            return cached
+        }
+        let entry: DictionaryEntry?
+        switch source {
+        case .youdao:
+            do {
+                entry = try await YoudaoDictionaryService().lookup(query)
+            } catch {
+                if !(error is CancellationError) {
+                    AppLogger.log("youdao dict failed q=\(query): \(error)")
+                }
+                return nil
+            }
+        case .apple:
+            // Offline, a few milliseconds.
+            entry = AppleDictionaryService.shared.lookup(query)
+        }
+        guard let entry, !Task.isCancelled else { return nil }
+        if configuration.cacheEnabled {
+            DictionaryCache.shared.put(key: cacheKey, entry: entry)
+        }
+        return entry
+    }
+
+    /// The card's switch: look `source` up for the selection on screen. A
+    /// miss shows as a line in the card, with the switch still there.
+    func switchDictionarySource(to source: DictionarySource) {
+        guard case .text(let segments) = state else { return }
+        let query = segments.source.trimmingCharacters(in: .whitespacesAndNewlines)
+        let generation = translationGeneration
+        activeDictionaryTask?.cancel()
+        updateDictionary(DictionarySegment(state: .loading, requestedSource: source), generation: generation)
+        activeDictionaryTask = Task { [weak self] in
+            guard let self else { return }
+            let entry = await self.lookUp(query, in: source, bypassCache: false)
+            guard !Task.isCancelled else { return }
+            self.updateDictionary(
+                DictionarySegment(state: entry.map { .success($0) } ?? .notFound(source), requestedSource: source),
+                generation: generation,
+                clearDictionaryFirst: entry != nil
+            )
         }
     }
 
@@ -874,7 +894,10 @@ final class TranslatorViewModel: ObservableObject {
             }
         }
 
-        if let dictionary = segments.dictionary, case .loading = dictionary.state {
+        if let dictionary = segments.dictionary, case .loading = dictionary.state,
+           let requested = dictionary.requestedSource {
+            switchDictionarySource(to: requested)
+        } else if let dictionary = segments.dictionary, case .loading = dictionary.state {
             let onMiss: (() -> Void)? = segments.dictionaryFirst
                 ? { [weak self] in self?.startProvidersAfterDictionaryMiss(bypassCache: false) }
                 : nil
@@ -1200,11 +1223,16 @@ struct ProviderSegment: Equatable, Identifiable {
 /// dictionary is an optional enhancement, not a translation provider.
 struct DictionarySegment: Equatable {
     var state: DictionaryState
+    /// The source picked from the card's switch menu; nil for the automatic
+    /// lookup through the sources in order.
+    var requestedSource: DictionarySource? = nil
 }
 
 enum DictionaryState: Equatable {
     case loading
     case success(DictionaryEntry)
+    /// Only after a switch: the picked source has no entry.
+    case notFound(DictionarySource)
 }
 
 /// Per-segment lifecycle state. AI hits `.streaming(...)` between `.loading`

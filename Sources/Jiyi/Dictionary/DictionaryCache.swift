@@ -36,8 +36,11 @@ final class DictionaryCache {
 
     // MARK: - Keys
 
-    static func key(for text: String) -> String {
-        "v1|dict|en|\(normalize(text))"
+    /// Per source, so switching sources never shows another source's entry.
+    /// v3: macOS dictionary entries are parsed into senses, no longer one
+    /// text block.
+    static func key(for text: String, source: DictionarySource) -> String {
+        "v3|dict|en|\(source.rawValue)|\(normalize(text))"
     }
 
     private static func normalize(_ text: String) -> String {

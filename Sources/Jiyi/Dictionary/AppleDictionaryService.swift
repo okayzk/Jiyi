@@ -15,9 +15,9 @@ import Foundation
 ///   `run → 闰`; the public `DCSCopyTextDefinition` cannot do that. This is
 ///   acceptable for the self-signed build, but it is not App Store-safe and
 ///   may break on any macOS update.
-/// - Only single words are supported. Phrases fall through to Youdao: the
-///   system dictionary returns the base-word entry for "take off" / "give up"
-///   and nothing for "a piece of cake".
+/// - Words and phrasal verbs only: for "take off" / "give up" it returns the
+///   base word's record, from which the parser takes the phrasal verb's
+///   section; idioms such as "a piece of cake" aren't searchable.
 /// - The dictionary asset is not guaranteed to be installed. The caller must
 ///   treat a nil result as "fallback unavailable" and guide the user to
 ///   Dictionary.app → Settings.
@@ -54,8 +54,9 @@ final class AppleDictionaryService {
         functions = Self.loadFunctions()
     }
 
-    /// Text format version 3 = plain text (see TTTDictionary in Easydict).
-    private static let textVersion = 3
+    /// Record format 0: the entry's XHTML, a class on every part, which
+    /// `AppleDictionaryParser` reads (3 would be one flat plain-text line).
+    private static let recordFormat = 0
 
     // MARK: - Availability
 
@@ -70,12 +71,13 @@ final class AppleDictionaryService {
 
     // MARK: - Lookup
 
-    /// Exact-match single-word lookup. Returns nil when the dictionary is
-    /// missing or has no record whose headword matches the query.
+    /// The entry for a word or a phrasal verb ("take off"), parsed by
+    /// `AppleDictionaryParser`. Nil when the dictionary is missing or has no
+    /// record whose headword matches the query; idioms ("a piece of cake")
+    /// aren't searchable at all.
     func lookup(_ word: String) -> DictionaryEntry? {
         let trimmed = word.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
-              trimmed.split(whereSeparator: \.isWhitespace).count == 1,
               let dictionary = findDictionary(),
               let functions else {
             return nil
@@ -84,40 +86,20 @@ final class AppleDictionaryService {
         let query = normalize(trimmed)
         let records = functions.copyRecords(dictionary.ref, trimmed as CFString, 0, 0)?
             .takeRetainedValue() as NSArray? ?? []
-        var texts: [String] = []
-
+        var documents: [String] = []
         for case let record as NSObject in records {
             let pointer = Unmanaged.passUnretained(record).toOpaque()
             guard let headword = functions.getHeadword(pointer)?.takeUnretainedValue() as String?,
-                  normalize(headword) == query else {
+                  normalize(headword) == query,
+                  let data = functions.copyData(pointer, Self.recordFormat)?.takeRetainedValue() as String?,
+                  !data.isEmpty else {
                 continue
             }
-            if let data = functions.copyData(pointer, Self.textVersion)?.takeRetainedValue() as String?,
-               !data.isEmpty {
-                texts.append(data)
-            }
+            documents.append(data)
         }
-        guard !texts.isEmpty else { return nil }
-
-        let phonetics = parsePhonetics(from: texts[0])
-        let body = texts
-            .map { bodyText(from: $0) }
-            .filter { !$0.isEmpty }
-            .joined(separator: "\n\n")
-        guard !body.isEmpty else { return nil }
-
-        AppLogger.log("apple dict hit q=\(trimmed) records=\(texts.count) chars=\(body.count)")
-        return DictionaryEntry(
-            headword: trimmed,
-            phonetics: phonetics,
-            senses: [],
-            examples: [],
-            phrases: [],
-            related: [],
-            tags: [],
-            rawText: body,
-            source: .apple
-        )
+        guard let entry = AppleDictionaryParser.entry(for: trimmed, records: documents) else { return nil }
+        AppLogger.log("apple dict hit q=\(trimmed) records=\(documents.count) senses=\(entry.senses.count)")
+        return entry
     }
 
     // MARK: - Dictionary discovery
@@ -137,40 +119,6 @@ final class AppleDictionaryService {
             }
         }
         return nil
-    }
-
-    // MARK: - Text parsing
-    //
-    // The system dictionary returns one flat string per record:
-    //   serendipity | BrE ˌsɛr(ə)nˈdɪpɪti, AmE ˌsɛrənˈdɪpədi | noun ... ① ...
-    // The structured UI is provided by Youdao; this fallback only needs the
-    // headword, phonetics and a readable body.
-
-    private func parsePhonetics(from text: String) -> [DictionaryEntry.Phonetic] {
-        let components = text.components(separatedBy: " | ")
-        guard components.count >= 2 else { return [] }
-        let pronunciation = components[1]
-        let regex = try? NSRegularExpression(pattern: #"(BrE|AmE)\s+([^,]+)"#)
-        let range = NSRange(pronunciation.startIndex..<pronunciation.endIndex, in: pronunciation)
-        var phonetics: [DictionaryEntry.Phonetic] = []
-        regex?.enumerateMatches(in: pronunciation, range: range) { match, _, _ in
-            guard let match,
-                  let accentRange = Range(match.range(at: 1), in: pronunciation),
-                  let textRange = Range(match.range(at: 2), in: pronunciation) else { return }
-            let accent = String(pronunciation[accentRange]) == "BrE" ? "UK" : "US"
-            let value = String(pronunciation[textRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !value.isEmpty else { return }
-            phonetics.append(.init(accent: accent, text: value, audioURL: nil))
-        }
-        return phonetics
-    }
-
-    private func bodyText(from text: String) -> String {
-        let components = text.components(separatedBy: " | ")
-        let body = components.count >= 3
-            ? components.dropFirst(2).joined(separator: " | ")
-            : text
-        return body.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func normalize(_ text: String) -> String {

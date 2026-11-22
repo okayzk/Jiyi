@@ -1,15 +1,13 @@
 import SwiftUI
 
-/// Dictionary card shown above the API / AI rows for eligible words and
-/// fixed phrases. Youdao supplies structured senses and examples; the macOS
-/// system dictionary fallback supplies one readable text block.
+/// An entry under the dictionary card's headline: pronunciations, senses,
+/// examples, phrases and related words. Youdao supplies structured senses
+/// and examples; the macOS dictionary is parsed into the same shape.
 ///
-/// Typography is deliberately editorial: one large headword, a 14pt body,
-/// section headers with a hairline rule, and no nested card surface — the
-/// card sits directly on the tooltip material. Everything that is not the
-/// entry itself (CET labels, source chrome) is gone; the source name rides
-/// on the headword line instead of taking a row of its own.
-struct DictionaryCard: View {
+/// Typography is deliberately editorial: a 14pt body, section headers with a
+/// hairline rule, and no nested card surface — the card sits directly on the
+/// tooltip material.
+struct DictionaryEntryBody: View {
     let entry: DictionaryEntry
 
     @Environment(\.tooltipTypography) private var typography
@@ -29,7 +27,7 @@ struct DictionaryCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
-            header
+            pronunciations
             if !entry.senses.isEmpty {
                 sensesSection
             }
@@ -52,38 +50,17 @@ struct DictionaryCard: View {
         .onDisappear { speaker.stop() }
     }
 
-    // MARK: - Header
+    // MARK: - Pronunciations
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(entry.headword)
-                    .font(typography.scaledFont(21, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .textSelection(.enabled)
-                Spacer(minLength: 8)
-                Text(sourceLabel)
-                    .font(typography.scaledFont(11))
-                    .foregroundStyle(.tertiary)
-            }
-            HStack(spacing: 12) {
-                if entry.phonetics.isEmpty {
-                    pronunciationButton(nil)
-                } else {
-                    ForEach(Array(entry.phonetics.enumerated()), id: \.offset) { _, phonetic in
-                        pronunciationButton(phonetic)
-                    }
+    private var pronunciations: some View {
+        HStack(spacing: 12) {
+            if entry.phonetics.isEmpty {
+                pronunciationButton(nil)
+            } else {
+                ForEach(Array(entry.phonetics.enumerated()), id: \.offset) { _, phonetic in
+                    pronunciationButton(phonetic)
                 }
             }
-        }
-    }
-
-    private var sourceLabel: String {
-        switch entry.source {
-        case .youdao:
-            return "Youdao"
-        case .apple:
-            return L.pick("macOS Dictionary", "系统词典")
         }
     }
 
@@ -143,6 +120,20 @@ struct DictionaryCard: View {
         }
     }
 
+    /// The English hints the macOS dictionary puts before a translation,
+    /// "(start to fly) 起飞", in grey, so the Chinese stands out.
+    private static func styledMeaning(_ meaning: String) -> AttributedString {
+        var styled = AttributedString(meaning)
+        var searchStart = styled.startIndex
+        while let open = styled[searchStart...].characters.firstIndex(of: "("),
+              let close = styled[open...].characters.firstIndex(of: ")") {
+            let end = styled.index(afterCharacter: close)
+            styled[open..<end].foregroundColor = .secondary
+            searchStart = end
+        }
+        return styled
+    }
+
     /// Dot in the gutter, text on a hanging indent: wrapped lines stay under
     /// the first line instead of folding back beneath the bullet.
     private func meaningRow(_ meaning: String) -> some View {
@@ -151,7 +142,7 @@ struct DictionaryCard: View {
                 .fill(Color.secondary.opacity(0.55))
                 .frame(width: 3, height: 3)
                 .padding(.top, 7)
-            Text(meaning)
+            Text(Self.styledMeaning(meaning))
                 .font(typography.scaledFont(14))
                 .foregroundStyle(.primary)
                 .lineSpacing(4)
