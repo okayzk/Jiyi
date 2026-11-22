@@ -79,12 +79,9 @@ struct SystemTranslationProvider: TranslationProvider {
                 )
             )
         }
-        let source = Locale.Language(identifier: detection.code)
-
-        let sourceName = LanguageDetector.displayName(for: source.maximalIdentifier)
-        let targetName = LanguageDetector.displayName(for: target.maximalIdentifier)
-
-        if source.maximalIdentifier == target.maximalIdentifier {
+        var sourceCode = detection.code
+        if Locale.Language(identifier: sourceCode).maximalIdentifier == Locale.Language(identifier: targetCode).maximalIdentifier {
+            let targetName = Self.packName(targetCode)
             throw AppError.systemTranslationUnavailable(
                 L.pick(
                     "The text is already in \(targetName).",
@@ -94,7 +91,22 @@ struct SystemTranslationProvider: TranslationProvider {
         }
 
         let availability = LanguageAvailability()
-        let status = await availability.status(from: source, to: target)
+        var status = await availability.status(from: Locale.Language(identifier: sourceCode), to: target)
+        // Simplified and Traditional Chinese are separate packs, and on short
+        // text, all characters both scripts share ("啊"), the recognizer picks
+        // a script almost at random. Translate with whichever Chinese pack is
+        // installed; either model reads the other script well enough.
+        if status != .installed, LanguageDetector.primary(sourceCode) == "zh" {
+            let otherScript = sourceCode == "zh-Hant" ? "zh-Hans" : "zh-Hant"
+            if await availability.status(from: Locale.Language(identifier: otherScript), to: target) == .installed {
+                sourceCode = otherScript
+                status = .installed
+            }
+        }
+        let source = Locale.Language(identifier: sourceCode)
+        let sourceName = Self.packName(sourceCode)
+        let targetName = Self.packName(targetCode)
+
         switch status {
         case .installed:
             break
@@ -160,6 +172,14 @@ struct SystemTranslationProvider: TranslationProvider {
             untranslatable: looksUntranslatable(source: trimmed, result: decoded)
         )
         return TranslationProviderEmission(output: output, raw: decoded, isFinal: true)
+    }
+
+    /// A language as its pack is named: Chinese keeps its script, since
+    /// "Chinese → English" doesn't say which of the two packs is missing.
+    private static func packName(_ code: String) -> String {
+        guard LanguageDetector.primary(code) == "zh" else { return LanguageDetector.displayName(for: code) }
+        let locale = Locale(identifier: L.isChinese ? "zh_CN" : "en_US")
+        return locale.localizedString(forIdentifier: code) ?? code
     }
 
     /// Same heuristic the HTTP providers use: a case/whitespace-identical
