@@ -1,7 +1,7 @@
 import AppKit
 
 @main
-struct TSTApp {
+struct JiyiApp {
     @MainActor
     static func main() {
         let app = NSApplication.shared
