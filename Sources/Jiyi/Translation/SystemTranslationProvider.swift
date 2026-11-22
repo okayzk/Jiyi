@@ -20,14 +20,6 @@ struct SystemTranslationProvider: TranslationProvider {
     let modelHint: String? = nil
     let targetLanguage: String
 
-    /// Whether this build can offer the provider on the current OS. Used
-    /// to keep it out of Settings and the switch menu on older macOS
-    /// versions.
-    static var isSupported: Bool {
-        if #available(macOS 26.0, *) { return true }
-        return false
-    }
-
     func translate(text: String) -> AsyncThrowingStream<TranslationProviderEmission, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {

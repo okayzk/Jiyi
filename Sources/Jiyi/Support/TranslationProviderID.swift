@@ -41,7 +41,10 @@ extension TranslationProviderID {
     /// instead of offering a provider that can never run.
     var isRuntimeAvailable: Bool {
         switch self {
-        case .system: return SystemTranslationProvider.isSupported
+        case .system:
+            // Apple Translation needs macOS 26 (see SystemTranslationProvider).
+            if #available(macOS 26.0, *) { return true }
+            return false
         case .ai, .google, .microsoft, .deepl: return true
         }
     }
