@@ -21,7 +21,7 @@ final class TranslatorViewModel: ObservableObject {
     @Published private(set) var translationGeneration: Int = 0
 
     private let settingsStore: SettingsStore
-    private let selectedTextProvider: SelectedTextProvider
+    private let services: SessionServices
     private var cancellables = Set<AnyCancellable>()
     /// Tasks driving the currently-visible text translation — one per
     /// active provider segment, keyed by provider so a single result can
@@ -37,10 +37,10 @@ final class TranslatorViewModel: ObservableObject {
     /// endpoint stops shouting a full error on every translation.
     private var consecutiveFailures: [TranslationProviderID: Int] = [:]
 
-    init(settingsStore: SettingsStore) {
+    init(settingsStore: SettingsStore, services: SessionServices) {
         self.settingsStore = settingsStore
+        self.services = services
         self.configuration = settingsStore.configuration
-        self.selectedTextProvider = SelectedTextProvider()
 
         settingsStore.$configuration
             .sink { [weak self] configuration in
@@ -50,7 +50,7 @@ final class TranslatorViewModel: ObservableObject {
     }
 
     func readCurrentSelection() async throws -> SelectedText {
-        try await selectedTextProvider.selectedText()
+        try await services.readSelection()
     }
 
     /// Seed the visible state with placeholder segments so the tooltip can
@@ -281,7 +281,7 @@ final class TranslatorViewModel: ObservableObject {
         // to actually call a provider. bypassCache (refresh button) always
         // forces a miss so it counts here too.
         if sawCacheMiss {
-            TranslationStats.shared.recordCacheMiss()
+            services.recordCacheMiss()
         }
 
         state = .text(TextSegments(
@@ -351,8 +351,7 @@ final class TranslatorViewModel: ObservableObject {
 
     func translateScreenshot(_ capture: ScreenshotCapture) async {
         do {
-            let service = ScreenshotVisionService(configuration: configuration)
-            let raw = try await service.streamTranslateScreenshot(capture.imageData) { [weak self] delta in
+            let raw = try await services.translateScreenshot(capture.imageData, configuration) { [weak self] delta in
                 self?.appendScreenshotDelta(delta)
             }
             let output = TranslationOutputParser.parse(raw)
@@ -365,7 +364,7 @@ final class TranslatorViewModel: ObservableObject {
                 AppLogger.log("screenshot translation ok parsedLen=\(trimmed.count) screenshotPath=\(capture.savedPath)")
                 // Vision-path screenshots aren't cached (each image is unique),
                 // so a successful AI-vision result is always a "new" translation.
-                TranslationStats.shared.recordCacheMiss()
+                services.recordCacheMiss()
                 state = .screenshotSuccess(
                     output: output,
                     source: L.pick("Screenshot translation", "截图翻译"),
@@ -412,7 +411,7 @@ final class TranslatorViewModel: ObservableObject {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let keepsLines = preservesLineBreaks ?? state.preservesLineBreaks
-        TranslationStats.shared.recordTranslation()
+        services.recordTranslation()
         beginTextTranslation(source: trimmed, preservesLineBreaks: keepsLines)
         let selection = SelectedText(text: trimmed, anchorRect: nil)
         Task { [weak self] in
@@ -496,7 +495,7 @@ final class TranslatorViewModel: ObservableObject {
         state = .text(segments)
 
         guard cached == nil else { return }
-        TranslationStats.shared.recordCacheMiss()
+        services.recordCacheMiss()
         let task: Task<Void, Never> = Task { [weak self] in
             guard let self else { return }
             await self.run(provider: provider, source: segments.source, targetLanguage: target)
@@ -573,7 +572,7 @@ final class TranslatorViewModel: ObservableObject {
             activeTextSegmentTasks[item.segment.id] = task
         }
         if sawCacheMiss {
-            TranslationStats.shared.recordCacheMiss()
+            services.recordCacheMiss()
         }
     }
 
@@ -673,31 +672,7 @@ final class TranslatorViewModel: ObservableObject {
     /// One source's entry for `query`, from the cache when allowed; nil when
     /// it has none, fails or the lookup was cancelled.
     private func lookUp(_ query: String, in source: DictionarySource, bypassCache: Bool) async -> DictionaryEntry? {
-        let cacheKey = DictionaryCache.key(for: query, source: source)
-        if !bypassCache, configuration.cacheEnabled,
-           let cached = DictionaryCache.shared.get(key: cacheKey) {
-            return cached
-        }
-        let entry: DictionaryEntry?
-        switch source {
-        case .youdao:
-            do {
-                entry = try await YoudaoDictionaryService().lookup(query)
-            } catch {
-                if !(error is CancellationError) {
-                    AppLogger.log("youdao dict failed q=\(query): \(error)")
-                }
-                return nil
-            }
-        case .apple:
-            // Offline, a few milliseconds.
-            entry = AppleDictionaryService.shared.lookup(query)
-        }
-        guard let entry, !Task.isCancelled else { return nil }
-        if configuration.cacheEnabled {
-            DictionaryCache.shared.put(key: cacheKey, entry: entry)
-        }
-        return entry
+        await services.lookUpWord(query, source, bypassCache, configuration.cacheEnabled)
     }
 
     /// The card's switch: look `source` up for the selection on screen. A
@@ -753,7 +728,7 @@ final class TranslatorViewModel: ObservableObject {
             return nil
         }
 
-        let session = TranslatorViewModel(settingsStore: settingsStore)
+        let session = TranslatorViewModel(settingsStore: settingsStore, services: services)
         session.state = state
         session.translationGeneration = translationGeneration
         session.inputDraft = inputDraft
@@ -798,14 +773,6 @@ final class TranslatorViewModel: ObservableObject {
         }
     }
 
-    /// The AI provider reads its target from the configuration, so hand it
-    /// a copy with the effective target substituted in.
-    private func makeAIProvider(targetLanguage: String) -> OpenAIProvider {
-        var config = configuration
-        config.targetLanguage = targetLanguage
-        return OpenAIProvider(configuration: config)
-    }
-
     /// True only when every service is off. "AI on but no model" is
     /// surfaced inline as a segment error instead of via this empty state.
     private var noTranslatorEnabled: Bool {
@@ -813,19 +780,7 @@ final class TranslatorViewModel: ObservableObject {
     }
 
     private func makeProvider(for kind: TranslationProviderID, targetLanguage: String) -> TranslationProvider? {
-        switch kind {
-        case .ai:
-            return makeAIProvider(targetLanguage: targetLanguage)
-        case .google:
-            return GoogleProvider(targetLanguage: targetLanguage)
-        case .microsoft:
-            return MicrosoftProvider(targetLanguage: targetLanguage)
-        case .deepl:
-            return DeepLProvider(targetLanguage: targetLanguage)
-        case .system:
-            guard #available(macOS 26.0, *) else { return nil }
-            return SystemTranslationProvider(targetLanguage: targetLanguage)
-        }
+        services.makeProvider(kind, targetLanguage, configuration)
     }
 
     /// Pre-flight placeholder segments used by `beginTextTranslation`. Mirrors
@@ -915,7 +870,6 @@ final class TranslatorViewModel: ObservableObject {
     /// providers (AI) call this with many emissions; APIs call once.
     private func run(provider: TranslationProvider, source: String, targetLanguage: String) async {
         let started = Date()
-        let cacheKey = cacheKey(for: provider, source: source, targetLanguage: targetLanguage)
         do {
             for try await emission in provider.translate(text: source) {
                 try Task.checkCancellation()
@@ -933,16 +887,8 @@ final class TranslatorViewModel: ObservableObject {
                     }
                     // Cache only successful, non-untranslatable results that
                     // actually produced content.
-                    if let key = cacheKey,
-                       Self.shouldCache(source: source, output: emission.output) {
-                        let cacheSource: TranslationCache.Source = provider.id.segmentKind == .ai ? .ai : .api
-                        TranslationCache.shared.put(
-                            key: key,
-                            source: cacheSource,
-                            output: emission.output,
-                            model: provider.modelHint ?? provider.displayName,
-                            sourceText: source
-                        )
+                    if Self.shouldCache(source: source, output: emission.output) {
+                        services.storeTranslation(emission.output, provider, source, targetLanguage, configuration)
                     } else {
                         AppLogger.log("cache skipped for \(provider.id.rawValue): untranslatable=\(emission.output.untranslatable)")
                     }
@@ -969,24 +915,8 @@ final class TranslatorViewModel: ObservableObject {
         }
     }
 
-    private func cacheKey(for provider: TranslationProvider, source: String, targetLanguage: String) -> String? {
-        switch provider.id.segmentKind {
-        case .ai:
-            var config = configuration
-            config.targetLanguage = targetLanguage
-            return TranslationCache.makeAIKey(text: source, configuration: config)
-        case .api:
-            return TranslationCache.makeProviderKey(
-                providerID: provider.id,
-                text: source,
-                targetLanguage: targetLanguage
-            )
-        }
-    }
-
-    private func lookupCache(for provider: TranslationProvider, source: String, targetLanguage: String) -> TranslationCache.Entry? {
-        guard let key = cacheKey(for: provider, source: source, targetLanguage: targetLanguage) else { return nil }
-        return TranslationCache.shared.get(key: key)
+    private func lookupCache(for provider: TranslationProvider, source: String, targetLanguage: String) -> CachedTranslation? {
+        services.cachedTranslation(provider, source, targetLanguage, configuration)
     }
 
     private func segment(for id: TranslationProviderID) -> ProviderSegment? {

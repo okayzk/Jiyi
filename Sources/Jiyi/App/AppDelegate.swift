@@ -7,7 +7,11 @@ import ServiceManagement
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settingsStore = SettingsStore()
-    private lazy var viewModel = TranslatorViewModel(settingsStore: settingsStore)
+    private let selectedTextProvider = SelectedTextProvider()
+    private lazy var viewModel = TranslatorViewModel(
+        settingsStore: settingsStore,
+        services: Self.sessionServices(selection: selectedTextProvider)
+    )
     private lazy var panelController: FloatingPanelController = FloatingPanelController(
         viewModel: viewModel,
         onRefresh: { [weak self] sourceText in
