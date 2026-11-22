@@ -44,6 +44,8 @@ struct TranslationResultView: View {
     @State private var naturalHeights: [Bool: CGFloat] = [:]
     /// The translation whose changes may animate; see `transitionKey`.
     @State private var animatedGeneration = 0
+    /// Follows `isPinnedNote`, but only inside its own animation; see `header`.
+    @State private var showsCloseButton = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var inputFocused: Bool
 
@@ -99,7 +101,18 @@ struct TranslationResultView: View {
         .onChange(of: viewModel.translationGeneration) { _, generation in
             animatedGeneration = generation
         }
+        // Pinning swaps the root view while SwiftUI is still handling the pin
+        // click. A layout change carried by that update only partly animated:
+        // the language pair and the Original capsule jumped while the
+        // capsule's text slid after them. A fresh animation afterwards moves
+        // the whole strip together.
+        .onChange(of: isPinnedNote) { _, pinned in
+            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+                showsCloseButton = pinned
+            }
+        }
         .onAppear {
+            showsCloseButton = isPinnedNote
             animatedGeneration = viewModel.translationGeneration
             sourceExpanded = viewModel.configuration.alwaysShowSource
             othersExpanded = !viewModel.configuration.foldsOtherResults
@@ -266,10 +279,13 @@ struct TranslationResultView: View {
         HStack(spacing: 8) {
             // A note's close button sits where a Mac window keeps it, so
             // pinning never pushes the pin away from under the pointer.
-            if isPinnedNote {
+            if showsCloseButton {
                 headerButton("xmark.circle.fill", isProminent: true, label: L.pick("Close", "关闭"), id: "tooltip.close", action: onClose)
                     .padding(.leading, -6)
                     .padding(.trailing, -4)
+                    // Grows from the edge as the language pair slides away,
+                    // instead of sitting on top of it for the first frames.
+                    .transition(.opacity.combined(with: .scale(scale: 0.4, anchor: .leading)))
             }
             Text(headerTitle)
                 .font(typography.label)

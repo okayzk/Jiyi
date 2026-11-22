@@ -226,19 +226,11 @@ struct ResultRow: View {
         }
     }
 
-    /// Finished or failed: the row's controls belong on screen from here.
-    private var isSettled: Bool {
-        switch segment.state {
-        case .success, .failure: return true
-        case .loading, .streaming: return false
-        }
-    }
-
-    /// Copy, speak and switch. They appear together, at once, when the row
-    /// settles: copy and speak hold their place from the start, so nothing
-    /// is inserted or pushed, and switch (the only control a failed row has)
-    /// sits last. The main result then shows them always; secondary rows
-    /// under the pointer. VoiceOver finds them either way.
+    /// Copy, speak and switch, always in place, so switching a service never
+    /// makes them vanish and come back (the arrows' turn was cut off). Copy
+    /// and speak are dimmed whenever there is no result. The main result
+    /// shows them always, secondary rows under the pointer. VoiceOver finds
+    /// them either way.
     private func trailingControls(alwaysVisible: Bool) -> some View {
         let text = copyText ?? ""
         return HStack(spacing: 0) {
@@ -249,9 +241,9 @@ struct ResultRow: View {
                 CopyButton(text: text, tooltip: L.pick("Copy \(title)", "复制 \(title)"), isVisible: true)
                 SpeakButton(text: text, id: "result|\(segment.id.rawValue)|\(text)", label: L.pick("Read \(title) Aloud", "朗读 \(title)"))
             }
-            .animation(nil) { $0.opacity(copyText == nil ? 0 : 1) }
-            .allowsHitTesting(copyText != nil)
-            .accessibilityHidden(copyText == nil)
+            .disabled(copyText == nil)
+            // They light up in the frame the text lands, not with a fade.
+            .transaction(value: copyText == nil) { $0.animation = nil }
             if let controls, !controls.switchTargets.isEmpty {
                 SwitchMenuButton(
                     switchTargets: controls.switchTargets,
@@ -263,14 +255,12 @@ struct ResultRow: View {
             }
         }
         // A row being read aloud keeps its controls, so the moving speaker
-        // shows which text it is and can be stopped. Only hovering fades;
-        // settling shows the controls at once, with the text.
+        // shows which text it is and can be stopped.
         .animation(nil) { content in
             content
-                .opacity(isSettled && (alwaysVisible || hovering || isSpeaking) ? 1 : 0)
+                .opacity(alwaysVisible || hovering || isSpeaking ? 1 : 0)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hovering)
         }
-        .allowsHitTesting(isSettled)
     }
 
     private var explanationToggle: some View {
