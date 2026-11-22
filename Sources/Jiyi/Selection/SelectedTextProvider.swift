@@ -107,8 +107,3 @@ final class SelectedTextProvider {
         return trimmed.isEmpty ? nil : trimmed
     }
 }
-
-struct SelectedText {
-    var text: String
-    var anchorRect: NSRect?
-}

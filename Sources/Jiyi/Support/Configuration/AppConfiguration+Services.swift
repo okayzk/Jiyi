@@ -1,26 +1,5 @@
 import Foundation
 
-/// How a translation service takes part, as the settings list offers it:
-/// used on every translation, only when picked from a result's switch menu,
-/// or not at all. Stored as the service's on/off state plus its membership
-/// in `defaultProviderIDs`. Dictionary sources use the same three modes
-/// (see `DictionarySourceSetting`).
-enum ServiceMode: String, Codable, CaseIterable, Identifiable {
-    case automatic
-    case onDemand
-    case off
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .automatic: return L.pick("Automatic", "自动翻译")
-        case .onDemand: return L.pick("On Demand", "按需")
-        case .off: return L.pick("Off", "关闭")
-        }
-    }
-}
-
 extension AppConfiguration {
     func serviceMode(_ kind: TranslationProviderID) -> ServiceMode {
         guard isServiceEnabled(kind) else { return .off }
@@ -57,5 +36,37 @@ extension AppConfiguration {
         }
         order.insert(contentsOf: moving, at: insertAt)
         serviceOrder = order
+    }
+
+    /// Every service in `serviceOrder`, whether on or off.
+    var orderedServices: [TranslationProviderID] {
+        serviceOrder.compactMap(TranslationProviderID.init(rawValue:))
+    }
+
+    /// Whether a service is on: an API provider enabled and supported by
+    /// this system, or AI switched on.
+    func isServiceEnabled(_ kind: TranslationProviderID) -> Bool {
+        if kind == .ai { return aiEnabled }
+        guard kind.isRuntimeAvailable else { return false }
+        return apiProviders.contains { $0.kind == kind && $0.enabled }
+    }
+
+    /// API providers that are on, in service order.
+    var enabledAPIProviderKinds: [TranslationProviderID] {
+        orderedServices.filter { $0 != .ai && isServiceEnabled($0) }
+    }
+
+    /// Every service the user could call right now, in service order.
+    var availableProviderKinds: [TranslationProviderID] {
+        orderedServices.filter { isServiceEnabled($0) }
+    }
+
+    /// Services invoked by a new translation. Intersects the saved default
+    /// selection with what is currently available; falls back to everything
+    /// available when the selection is empty or entirely unavailable.
+    var defaultProviderKinds: [TranslationProviderID] {
+        let available = availableProviderKinds
+        let selected = available.filter { defaultProviderIDs.contains($0.rawValue) }
+        return selected.isEmpty ? available : selected
     }
 }

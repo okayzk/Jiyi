@@ -148,62 +148,6 @@ struct OpenAICompatibleClient {
     }
 }
 
-struct ChatMessage: Encodable {
-    var role: String
-    var content: ChatContent
-
-    static func text(role: String, content: String) -> ChatMessage {
-        ChatMessage(role: role, content: .text(content))
-    }
-
-    static func parts(role: String, parts: [ChatContentPart]) -> ChatMessage {
-        ChatMessage(role: role, content: .parts(parts))
-    }
-}
-
-enum ChatContent: Encodable {
-    case text(String)
-    case parts([ChatContentPart])
-
-    func encode(to encoder: Encoder) throws {
-        switch self {
-        case .text(let text):
-            var container = encoder.singleValueContainer()
-            try container.encode(text)
-        case .parts(let parts):
-            var container = encoder.singleValueContainer()
-            try container.encode(parts)
-        }
-    }
-}
-
-enum ChatContentPart: Encodable {
-    case text(String)
-    case imageURL(String)
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        switch self {
-        case .text(let text):
-            try container.encode("text", forKey: .type)
-            try container.encode(text, forKey: .text)
-        case .imageURL(let url):
-            try container.encode("image_url", forKey: .type)
-            try container.encode(ImageURLContent(url: url), forKey: .imageURL)
-        }
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case type
-        case text
-        case imageURL = "image_url"
-    }
-}
-
-private struct ImageURLContent: Encodable {
-    var url: String
-}
-
 private struct ChatCompletionRequest: Encodable {
     var model: String
     var messages: [ChatMessage]

@@ -1,26 +1,5 @@
 import SwiftUI
 
-/// What a result row can do besides showing text. Nil for read-only rows
-/// (the previous result under the editor).
-struct ResultRowControls {
-    var switchTargets: [TranslationProviderID]
-    var onSwitch: (TranslationProviderID) -> Void
-    var onAddAll: () -> Void
-    /// AI is listed by its model name in the switch menu.
-    var displayName: (TranslationProviderID) -> String
-    /// Turns the provider off; offered once it keeps failing.
-    var onDisable: (() -> Void)?
-}
-
-/// AI-only extras: the phonetic and the smart explanation.
-struct ResultRowAIOptions {
-    var phoneticEnabled: Bool
-    var explanationEnabled: Bool
-    var explanationExpanded: Bool
-    var toggleExplanation: () -> Void
-    var sourceText: String
-}
-
 /// One service's result, in one of two forms:
 ///   - primary: the main answer in large text, its service name and
 ///     controls on a quiet line underneath;

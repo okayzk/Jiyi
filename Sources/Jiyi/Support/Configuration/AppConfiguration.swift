@@ -1,31 +1,5 @@
 import Foundation
 
-enum AppearanceMode: String, Codable, CaseIterable, Equatable {
-    case auto
-    case light
-    case dark
-}
-
-/// Persisted enablement / ordering for a single API provider (Google,
-/// Microsoft, …). `id` matches the `TranslationProviderID` rawValue so we
-/// can resolve it back to a concrete `TranslationProvider` at runtime.
-struct APIProviderEntry: Codable, Equatable, Identifiable {
-    var id: String
-    var enabled: Bool
-
-    init(id: String, enabled: Bool) {
-        self.id = id
-        self.enabled = enabled
-    }
-
-    init(kind: TranslationProviderID, enabled: Bool) {
-        self.id = kind.rawValue
-        self.enabled = enabled
-    }
-
-    var kind: TranslationProviderID? { TranslationProviderID(rawValue: id) }
-}
-
 struct AppConfiguration: Codable, Equatable {
     // MARK: - Translation mode
     /// Whether the AI service is on (either automatic or on demand).
@@ -404,38 +378,6 @@ struct AppConfiguration: Codable, Equatable {
         return config
     }
 
-    /// Every service in `serviceOrder`, whether on or off.
-    var orderedServices: [TranslationProviderID] {
-        serviceOrder.compactMap(TranslationProviderID.init(rawValue:))
-    }
-
-    /// Whether a service is on: an API provider enabled and supported by
-    /// this system, or AI switched on.
-    func isServiceEnabled(_ kind: TranslationProviderID) -> Bool {
-        if kind == .ai { return aiEnabled }
-        guard kind.isRuntimeAvailable else { return false }
-        return apiProviders.contains { $0.kind == kind && $0.enabled }
-    }
-
-    /// API providers that are on, in service order.
-    var enabledAPIProviderKinds: [TranslationProviderID] {
-        orderedServices.filter { $0 != .ai && isServiceEnabled($0) }
-    }
-
-    /// Every service the user could call right now, in service order.
-    var availableProviderKinds: [TranslationProviderID] {
-        orderedServices.filter { isServiceEnabled($0) }
-    }
-
-    /// Services invoked by a new translation. Intersects the saved default
-    /// selection with what is currently available; falls back to everything
-    /// available when the selection is empty or entirely unavailable.
-    var defaultProviderKinds: [TranslationProviderID] {
-        let available = availableProviderKinds
-        let selected = available.filter { defaultProviderIDs.contains($0.rawValue) }
-        return selected.isEmpty ? available : selected
-    }
-
     private static func loadSavedConfig() -> AppConfiguration? {
         guard let data = UserDefaults.standard.data(forKey: storageKey) else {
             return nil
@@ -443,26 +385,3 @@ struct AppConfiguration: Codable, Equatable {
         return try? JSONDecoder().decode(AppConfiguration.self, from: data)
     }
 }
-
-private let defaultSystemPrompt = """
-You are Jiyi, a translator. Translate the user's input into the target language.
-
-Translation rules:
-- Produce natural, accurate, idiomatic text in the target language; avoid over-paraphrasing.
-- Preserve identifier-like fragments verbatim: code snippets, shell commands, file paths, variable / function / class / API names, error messages, Markdown markers, and URLs.
-- When prose and code are mixed, translate the prose only and leave code tokens as they are.
-- If the input is already in the target language, echo it unchanged.
-- No greetings, prefaces, or self-commentary in your output.
-"""
-
-private let defaultSmartExplanationPrompt = """
-When the input is a word, short phrase, term, or abbreviation, emit a dictionary-style entry:
-- Bold the original term; include the IPA in slashes if you are confident about pronunciation.
-- List 1–4 senses, each labelled with part of speech and a short English example sentence with its translation into the target language.
-- For technical frameworks, products, or abbreviations (e.g. SwiftUI, Kubernetes, LLM), add a "💡 Explanation" paragraph (2–3 sentences) covering what it is, the domain, and a typical use case.
-
-When the input is a sentence or paragraph:
-- Add a note only if the source contains an idiom / proverb / well-known quotation. Provide the meaning and, if known, the origin.
-- Add notes for technical terms / product names / framework names — one short line per term.
-- If nothing fits, leave the explanation empty rather than padding.
-"""

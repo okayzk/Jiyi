@@ -1,16 +1,5 @@
 import Foundation
 
-/// User-facing UI language preference.
-///
-/// - `auto`: follow the system's preferred language; the only Chinese
-///   branch we honour today maps to "any zh-* locale".
-/// - `english` / `chinese`: hard override, ignores system locale.
-enum UILanguage: String, Codable, CaseIterable, Equatable {
-    case auto
-    case english
-    case chinese
-}
-
 /// Bilingual string helper. We default to English everywhere and only fall back
 /// to the Chinese variant when the active UI language is Chinese (system
 /// language `zh-*`, or the user explicitly picked 中文 in settings). All UI
