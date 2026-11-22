@@ -80,6 +80,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyLaunchAtLogin(settingsStore.configuration.launchAtLogin)
         // Sparkle checks on its own schedule (once a day) once started.
         Updater.shared.start()
+        // Scripts/accessibility_audit.swift opens each pane this way, so it
+        // reads every pane without clicking the toolbar.
+        if let name = ProcessInfo.processInfo.environment["JIYI_OPEN_SETTINGS"],
+           let pane = SettingsWindowController.Pane.allCases.first(where: { $0.identifier == "settings.\(name)" }) {
+            settingsWindowController.show(pane)
+        }
 
         settingsStore.$configuration
             .dropFirst()

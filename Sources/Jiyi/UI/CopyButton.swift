@@ -10,6 +10,7 @@ struct CopyButton: View {
     /// a stack of translations reads as text, not as a column of buttons.
     /// VoiceOver still finds it; the copied checkmark always shows.
     var isVisible: Bool = true
+    var accessibilityID = "tooltip.copy"
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var copied = false
@@ -18,8 +19,7 @@ struct CopyButton: View {
     var body: some View {
         Button {
             guard !text.isEmpty else { return }
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
+            Self.copy(text)
             resetTask?.cancel()
             copied = true
             resetTask = Task { @MainActor in
@@ -37,5 +37,12 @@ struct CopyButton: View {
         .buttonStyle(TooltipIconButtonStyle())
         .help(copied ? L.pick("Copied", "已复制") : tooltip)
         .accessibilityLabel(copied ? L.pick("Copied", "已复制") : tooltip)
+        .accessibilityIdentifier(accessibilityID)
+    }
+
+    /// Also the result rows' Copy accessibility action.
+    static func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 }

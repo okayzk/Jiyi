@@ -106,6 +106,10 @@ struct TranslationResultView: View {
         // the language pair and the Original capsule jumped while the
         // capsule's text slid after them. A fresh animation afterwards moves
         // the whole strip together.
+        // Pinning or unpinning keeps the same answer, so it isn't read again.
+        .onChange(of: announcement) { _, text in
+            if let text { TooltipAnnouncement.post(text) }
+        }
         .onChange(of: isPinnedNote) { _, pinned in
             withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
                 showsCloseButton = pinned
@@ -445,7 +449,8 @@ struct TranslationResultView: View {
             SpeakButton(
                 text: segments.source,
                 id: "source|\(segments.source)",
-                label: L.pick("Read Original Aloud", "朗读原文")
+                label: L.pick("Read Original Aloud", "朗读原文"),
+                accessibilityID: "tooltip.source.speak"
             )
         }
         // The whole box opens the editor; the speak button keeps its click.
@@ -514,6 +519,35 @@ struct TranslationResultView: View {
     /// Segments in display order (see `TextSegments.ordered(by:)`).
     private func orderedSegments(_ segments: TextSegments) -> [ProviderSegment] {
         segments.ordered(by: viewModel.configuration.serviceOrder)
+    }
+
+    /// The window's answer once it has landed, for VoiceOver: the dictionary
+    /// entry, else the main result (or its error when every service failed),
+    /// or the screenshot's result. Nil while it is still coming.
+    private var announcement: String? {
+        switch viewModel.state {
+        case .text(let segments):
+            switch segments.dictionary?.state {
+            case .loading: return nil
+            case .success(let entry): return TooltipAnnouncement.text(for: entry)
+            case .none: break
+            }
+            guard let primary = primarySegment(in: orderedSegments(segments)) else { return nil }
+            switch primary.state {
+            case .success(let output, _, _, _):
+                return "\(title(for: primary)): \(output.result)"
+            case .failure(let error):
+                return "\(title(for: primary)): \(error.title)"
+            case .loading, .streaming:
+                return nil
+            }
+        case .screenshotSuccess(let output, _, _):
+            return output.items.joined(separator: "\n")
+        case .failure(let error):
+            return error.title
+        case .idle, .input, .screenshotLoading, .screenshotStreaming:
+            return nil
+        }
     }
 
     /// The main result: the first service in order that hasn't failed, so a

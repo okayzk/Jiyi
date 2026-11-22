@@ -6,6 +6,8 @@ import SwiftUI
 /// removal (e.g. for the last remaining language to keep OCR functional).
 struct LanguageChip: View {
     let name: String
+    /// The language code, which names the remove button for scripts.
+    let code: String
     let onRemove: (() -> Void)?
 
     var body: some View {
@@ -24,6 +26,7 @@ struct LanguageChip: View {
                 .foregroundStyle(.tertiary)
                 .help(L.pick("Remove", "移除"))
                 .accessibilityLabel(L.pick("Remove \(name)", "移除 \(name)"))
+                .accessibilityIdentifier("settings.advanced.ocrLanguages.remove.\(code)")
             }
         }
         .padding(.leading, 7)

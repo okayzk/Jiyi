@@ -92,6 +92,7 @@ final class FloatingPanelController {
 
     private func configureAsLive(_ panel: TooltipPanel) {
         panel.title = Branding.appName
+        panel.setAccessibilityIdentifier("tooltip.window")
         panel.level = .popUpMenu
         panel.collectionBehavior = [.fullScreenAuxiliary]
     }

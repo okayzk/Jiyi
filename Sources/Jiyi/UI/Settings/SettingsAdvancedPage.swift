@@ -70,6 +70,7 @@ struct SettingsAdvancedPage: View {
                 ForEach(draft.ocrLanguages, id: \.self) { code in
                     LanguageChip(
                         name: displayName(for: code),
+                        code: code,
                         // The last language can't be removed: Vision would
                         // recognise nothing.
                         onRemove: draft.ocrLanguages.count > 1 ? { removeOCRLanguage(code) } : nil
@@ -100,6 +101,7 @@ struct SettingsAdvancedPage: View {
         .fixedSize()
         .disabled(unselected.isEmpty)
         .accessibilityLabel(L.pick("Add recognition language", "添加识别语言"))
+        .accessibilityIdentifier("settings.advanced.ocrLanguages.add")
     }
 
     private func displayName(for code: String) -> String {
@@ -148,6 +150,7 @@ struct SettingsAdvancedPage: View {
             TextField(title, value: value, format: .number)
                 .textFieldStyle(.roundedBorder)
                 .labelsHidden()
+                .accessibilityLabel(title)
                 .multilineTextAlignment(.trailing)
                 .frame(width: SettingsStyle.numberFieldWidth)
                 .onChange(of: value.wrappedValue) { _, newValue in

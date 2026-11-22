@@ -114,6 +114,9 @@ struct DictionaryCard: View {
         .help(phonetic.map {
             L.pick("Play \($0.accent) pronunciation", "播放\($0.accent)发音")
         } ?? L.pick("Play pronunciation", "播放发音"))
+        // The visible text stays the name, so Voice Control can say it.
+        .accessibilityHint(L.pick("Plays the pronunciation", "播放发音"))
+        .accessibilityIdentifier(phonetic.map { "tooltip.dictionary.speak.\($0.accent.lowercased())" } ?? "tooltip.dictionary.speak")
     }
 
     // MARK: - Sections
@@ -269,6 +272,7 @@ struct DictionaryCard: View {
         }
         .buttonStyle(.plain)
         .padding(.leading, contentIndent)
+        .accessibilityIdentifier("tooltip.dictionary.showAll")
     }
 
     // MARK: - Expansion

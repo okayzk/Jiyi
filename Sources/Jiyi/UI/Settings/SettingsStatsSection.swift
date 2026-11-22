@@ -41,6 +41,8 @@ struct SettingsStatsSection: View {
             .controlSize(.small)
             .fixedSize()
             .disabled(cache.aiCount == 0 && cache.apiCount == 0)
+            .accessibilityLabel(L.pick("Clear Cache and Statistics", "清空缓存和统计"))
+            .accessibilityIdentifier("settings.advanced.clearCache")
         }
         .padding(.horizontal, SettingsStyle.rowHorizontalPadding)
         .padding(.vertical, SettingsStyle.rowVerticalPadding)

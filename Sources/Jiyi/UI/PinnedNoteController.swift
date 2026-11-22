@@ -45,6 +45,7 @@ final class PinnedNoteController {
         lastAppliedContentSize = panel.contentLayoutRect.size
 
         panel.title = "\(Branding.appName) note"
+        panel.setAccessibilityIdentifier("tooltip.note.window")
         panel.level = .floating
         panel.collectionBehavior = Self.collectionBehavior(followsAcrossSpaces: followsAcrossSpaces)
         host.rootView = makeRootView()

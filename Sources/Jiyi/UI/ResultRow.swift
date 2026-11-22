@@ -63,7 +63,34 @@ struct ResultRow: View {
         .onHover { hovering = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
+        .accessibilityActions { accessibilityActions }
         .accessibilityIdentifier("tooltip.result.\(segment.id.rawValue)")
+    }
+
+    // MARK: - Accessibility
+
+    /// The row's controls as named actions, so VoiceOver can use them from
+    /// the row (VO-Command-Space) without finding each button. Switching
+    /// names each service instead of opening the menu.
+    @ViewBuilder
+    private var accessibilityActions: some View {
+        if let text = copyText {
+            Button(L.pick("Copy", "复制")) { CopyButton.copy(text) }
+            Button(isSpeaking ? L.pick("Stop Reading", "停止朗读") : L.pick("Read Aloud", "朗读")) {
+                speaker.toggle(text, id: speechID(text))
+            }
+        }
+        if let controls {
+            ForEach(controls.switchTargets, id: \.self) { target in
+                Button(L.pick("Switch to \(controls.displayName(target))", "切换到\(controls.displayName(target))")) {
+                    controls.onSwitch(target)
+                }
+            }
+        }
+    }
+
+    private func speechID(_ text: String) -> String {
+        "result|\(segment.id.rawValue)|\(text)"
     }
 
     // MARK: - Layouts
@@ -239,7 +266,7 @@ struct ResultRow: View {
             }
             Group {
                 CopyButton(text: text, tooltip: L.pick("Copy \(title)", "复制 \(title)"), isVisible: true)
-                SpeakButton(text: text, id: "result|\(segment.id.rawValue)|\(text)", label: L.pick("Read \(title) Aloud", "朗读 \(title)"))
+                SpeakButton(text: text, id: speechID(text), label: L.pick("Read \(title) Aloud", "朗读 \(title)"))
             }
             .disabled(copyText == nil)
             // They light up in the frame the text lands, not with a fade.
@@ -274,6 +301,7 @@ struct ResultRow: View {
         .help(expanded ? L.pick("Hide explanation", "收起注释") : L.pick("Show explanation", "显示注释"))
         .accessibilityLabel(L.pick("Explanation", "注释"))
         .accessibilityValue(expanded ? L.pick("Shown", "已显示") : L.pick("Hidden", "已收起"))
+        .accessibilityIdentifier("tooltip.explanation")
     }
 
     private var visiblePhonetic: String? {
@@ -298,6 +326,7 @@ struct ResultRow: View {
         .buttonStyle(.borderless)
         .help(L.pick("Pronounce", "朗读"))
         .accessibilityLabel(L.pick("Pronounce, \(phonetic)", "朗读，\(phonetic)"))
+        .accessibilityIdentifier("tooltip.phonetic")
     }
 
     @ViewBuilder

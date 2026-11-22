@@ -7,6 +7,7 @@ struct SpeakButton: View {
     /// Identifies this text among the window's speak buttons.
     let id: String
     var label: String = L.pick("Read Aloud", "朗读")
+    var accessibilityID = "tooltip.speak"
 
     @ObservedObject private var speaker = TooltipSpeaker.shared
     @Environment(\.tooltipTypography) private var typography
@@ -22,5 +23,6 @@ struct SpeakButton: View {
         .buttonStyle(TooltipIconButtonStyle())
         .help(isSpeaking ? L.pick("Stop", "停止") : label)
         .accessibilityLabel(isSpeaking ? L.pick("Stop Reading", "停止朗读") : label)
+        .accessibilityIdentifier(accessibilityID)
     }
 }
