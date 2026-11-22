@@ -6,7 +6,7 @@ import Foundation
 enum SegmentState: Equatable {
     case loading
     case streaming(raw: String, output: TranslationOutput)
-    case success(output: TranslationOutput, latencyMs: Int?, fromCache: Bool, cacheInfo: TranslationCache.CacheInfo?)
+    case success(output: TranslationOutput, latencyMs: Int?, fromCache: Bool, cacheInfo: CacheInfo?)
     case failure(DisplayError)
 
     var hasContent: Bool {

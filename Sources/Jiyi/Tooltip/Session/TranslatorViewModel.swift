@@ -259,7 +259,7 @@ final class TranslatorViewModel: ObservableObject {
             let cachedEntry = bypassCache ? nil : lookupCache(for: provider, source: source, targetLanguage: languages.target)
             let initialState: SegmentState
             if let entry = cachedEntry {
-                initialState = .success(output: entry.output, latencyMs: nil, fromCache: true, cacheInfo: TranslationCache.CacheInfo(cachedAt: entry.createdAt, source: entry.source))
+                initialState = .success(output: entry.output, latencyMs: nil, fromCache: true, cacheInfo: CacheInfo(cachedAt: entry.createdAt, source: entry.source))
             } else {
                 initialState = .loading
                 sawCacheMiss = true
@@ -469,7 +469,7 @@ final class TranslatorViewModel: ObservableObject {
                 output: entry.output,
                 latencyMs: nil,
                 fromCache: true,
-                cacheInfo: TranslationCache.CacheInfo(cachedAt: entry.createdAt, source: entry.source)
+                cacheInfo: CacheInfo(cachedAt: entry.createdAt, source: entry.source)
             )
         } else {
             initialState = .loading
@@ -537,7 +537,7 @@ final class TranslatorViewModel: ObservableObject {
                     output: entry.output,
                     latencyMs: nil,
                     fromCache: true,
-                    cacheInfo: TranslationCache.CacheInfo(cachedAt: entry.createdAt, source: entry.source)
+                    cacheInfo: CacheInfo(cachedAt: entry.createdAt, source: entry.source)
                 )
             } else {
                 initialState = .loading
@@ -881,7 +881,7 @@ final class TranslatorViewModel: ObservableObject {
                             output: entry.output,
                             latencyMs: nil,
                             fromCache: true,
-                            cacheInfo: TranslationCache.CacheInfo(cachedAt: entry.createdAt, source: entry.source)
+                            cacheInfo: CacheInfo(cachedAt: entry.createdAt, source: entry.source)
                         )
                     }
                     continue

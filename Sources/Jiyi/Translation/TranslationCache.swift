@@ -28,18 +28,9 @@ import Foundation
 final class TranslationCache: ObservableObject {
     static let shared = TranslationCache()
 
-    enum Source: String, Codable, Equatable {
-        /// Cache came from an AI (LLM) translation segment.
-        case ai
-        /// Cache came from an API (Google / Microsoft / future custom)
-        /// translation segment.
-        case api
-    }
-
-    struct CacheInfo: Equatable {
-        let cachedAt: Date
-        let source: Source
-    }
+    /// Which kind of service a cached result came from; stored as "ai" /
+    /// "api", the kind's raw values.
+    typealias Source = TranslationSegmentKind
 
     struct Entry: Codable, Equatable {
         let key: String

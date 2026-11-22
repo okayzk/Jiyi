@@ -85,7 +85,7 @@ struct SettingsAdvancedPage: View {
     }
 
     private var addLanguageMenu: some View {
-        let unselected = VisionOCRService.supportedLanguages
+        let unselected = OCRLanguage.all
             .filter { !draft.ocrLanguages.contains($0.code) }
         return Menu {
             ForEach(unselected) { language in
@@ -105,7 +105,7 @@ struct SettingsAdvancedPage: View {
     }
 
     private func displayName(for code: String) -> String {
-        VisionOCRService.supportedLanguages.first(where: { $0.code == code })?.displayName ?? code
+        OCRLanguage.all.first(where: { $0.code == code })?.displayName ?? code
     }
 
     private func removeOCRLanguage(_ code: String) {
