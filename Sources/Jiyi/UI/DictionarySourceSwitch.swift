@@ -23,6 +23,7 @@ struct DictionarySourceSwitch: View {
                     title: L.pick("Switch dictionary", "切换词典"),
                     accessibilityID: "tooltip.dictionary.switchSource"
                 )
+                .padding(.trailing, -ResultIconStyle.trailingOutset)
             }
         }
     }

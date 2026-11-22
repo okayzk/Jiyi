@@ -281,6 +281,7 @@ struct ResultRow: View {
                 )
             }
         }
+        .padding(.trailing, -ResultIconStyle.trailingOutset)
         // A row being read aloud keeps its controls, so the moving speaker
         // shows which text it is and can be stopped.
         .animation(nil) { content in

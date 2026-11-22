@@ -34,6 +34,25 @@ final class TooltipPanel: NSPanel {
         return panel
     }
 
+    /// Ends key status after editing without hiding the window: an invisible
+    /// stand-in takes key and leaves at once, so focus goes back to the app
+    /// the user was in. Ordering the tooltip itself out and back in, the
+    /// obvious way, made it blink.
+    func relinquishKeyStatus() {
+        allowsKeyStatus = false
+        guard isKeyWindow else { return }
+        let standIn = KeyStandIn(
+            contentRect: NSRect(x: frame.minX, y: frame.minY, width: 1, height: 1),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        standIn.alphaValue = 0
+        standIn.isReleasedWhenClosed = false
+        standIn.makeKeyAndOrderFront(nil)
+        standIn.orderOut(nil)
+    }
+
     /// Put the caret in the editor once the panel is key. SwiftUI's focus
     /// state alone loses the race with the panel becoming key, which left
     /// the editor needing a second click.
@@ -89,4 +108,9 @@ final class TooltipPanel: NSPanel {
         if newFrame == currentFrame { return }
         setFrame(newFrame, display: true, animate: false)
     }
+}
+
+/// The invisible window `relinquishKeyStatus` hands key status to.
+private final class KeyStandIn: NSPanel {
+    override var canBecomeKey: Bool { true }
 }

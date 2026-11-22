@@ -9,6 +9,12 @@ import SwiftUI
 enum ResultIconStyle {
     static let weight: Font.Weight = .regular
 
+    /// How far a group of icon buttons reaches past the content's trailing
+    /// edge, so the last glyph, not its hover backing, sits on that edge.
+    /// The header, result rows and the dictionary card all use it, so their
+    /// icons form one column.
+    static let trailingOutset: CGFloat = 6
+
     /// Hit area (and hover backing) around a glyph of `pointSize`.
     static func hit(for pointSize: CGFloat) -> CGFloat {
         max(22, (pointSize * 1.85).rounded())

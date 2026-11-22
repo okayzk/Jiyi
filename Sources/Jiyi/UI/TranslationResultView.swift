@@ -323,7 +323,7 @@ struct TranslationResultView: View {
                 }
                 headerButton("gearshape", motion: .spin, label: L.pick("Settings", "设置"), id: "tooltip.settings", action: onOpenSettings)
             }
-            .padding(.trailing, -6)
+            .padding(.trailing, -ResultIconStyle.trailingOutset)
         }
         .frame(minHeight: 24)
         .background(

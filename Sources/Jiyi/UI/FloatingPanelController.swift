@@ -190,11 +190,7 @@ final class FloatingPanelController {
     /// for a non-activating panel to give key status back.
     private func relinquishKeyStatus() {
         guard let livePanel, livePanel.allowsKeyStatus else { return }
-        livePanel.allowsKeyStatus = false
-        if livePanel.isKeyWindow, livePanel.isVisible {
-            livePanel.orderOut(nil)
-            livePanel.orderFrontRegardless()
-        }
+        livePanel.relinquishKeyStatus()
     }
 
     // MARK: - Pinning

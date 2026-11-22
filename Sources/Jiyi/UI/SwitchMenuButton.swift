@@ -84,7 +84,11 @@ private final class SwitchMenuItem: NSMenuItem {
         fatalError("init(coder:) is not used")
     }
 
+    /// Runs after the menu and the button's click have finished: a switch
+    /// made while they were still being handled lost its animation (the
+    /// arrows didn't turn).
     @objc private func run() {
-        handler()
+        let handler = handler
+        DispatchQueue.main.async(execute: handler)
     }
 }

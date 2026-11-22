@@ -57,12 +57,7 @@ final class PinnedNoteController {
                 self.panel.makeKeyAndOrderFront(nil)
                 self.panel.focusEditor()
             } else if self.panel.allowsKeyStatus {
-                self.panel.allowsKeyStatus = false
-                if self.panel.isKeyWindow {
-                    // Re-ordering is how a non-activating panel gives key back.
-                    self.panel.orderOut(nil)
-                    self.panel.orderFrontRegardless()
-                }
+                self.panel.relinquishKeyStatus()
             }
         }
         moveObserver = NotificationCenter.default.addObserver(
