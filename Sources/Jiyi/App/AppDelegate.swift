@@ -1,18 +1,17 @@
 import AppKit
-import ApplicationServices
 import Carbon
 import Combine
 import ServiceManagement
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let settingsStore = SettingsStore()
+    let settingsStore = SettingsStore()
     private let selectedTextProvider = SelectedTextProvider()
-    private lazy var viewModel = TranslatorViewModel(
+    lazy var viewModel = TranslatorViewModel(
         settingsStore: settingsStore,
         services: Self.sessionServices(selection: selectedTextProvider)
     )
-    private lazy var panelController: FloatingPanelController = FloatingPanelController(
+    lazy var panelController: FloatingPanelController = FloatingPanelController(
         viewModel: viewModel,
         onRefresh: { [weak self] sourceText in
             self?.translateText(sourceText, bypassCache: true)
@@ -24,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.translateText(text, bypassCache: false, preservesLineBreaks: true)
         }
     )
-    private lazy var settingsWindowController = SettingsWindowController(
+    lazy var settingsWindowController = SettingsWindowController(
         store: settingsStore, services: Self.settingsServices(),
         onQuit: { NSApp.terminate(nil) }
     )
@@ -39,13 +38,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             quit: { NSApp.terminate(nil) }
         )
     )
-    private let screenshotProvider = ScreenshotProvider()
-    private let hotKeyMonitor = GlobalHotKeyMonitor()
+    let screenshotProvider = ScreenshotProvider()
+    let hotKeyMonitor = GlobalHotKeyMonitor()
     private var cancellables = Set<AnyCancellable>()
-    private var accessibilityWatchTimer: Timer?
-    private var didLogMissingPermission = false
-    private var currentTranslationTask: Task<Void, Never>?
-    private var currentScreenshotTask: Task<Void, Never>?
+    var accessibilityWatchTimer: Timer?
+    var didLogMissingPermission = false
+    var currentTranslationTask: Task<Void, Never>?
+    var currentScreenshotTask: Task<Void, Never>?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Custom URL schemes arrive as `GURL` Apple Events. Registering the
@@ -208,395 +207,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         currentTranslationTask?.cancel()
         currentScreenshotTask?.cancel()
         hotKeyMonitor.stop()
-    }
-
-    private func translateSelection() {
-        AppLogger.log("translateSelection invoked")
-        currentTranslationTask?.cancel()
-        currentScreenshotTask?.cancel()
-        // Lazy permission check: the user just expressed intent to use a
-        // feature, this is the right moment to ensure its prerequisites.
-        // Accessibility is needed because SelectedTextProvider's pasteboard
-        // fallback simulates ⌘C. (Input Monitoring isn't checked here —
-        // if this code is running via the hotkey, IM must already be
-        // granted, otherwise the keyDown wouldn't have reached us.)
-        guard PermissionChecker.isAccessibilityTrusted else {
-            AppLogger.log("translateSelection: accessibility not granted, surfacing error")
-            viewModel.showError(AppError.accessibilityPermissionRequired)
-            panelController.show(anchor: .mouse)
-            return
-        }
-        let task = Task { [weak self] in
-            guard let self else { return }
-            do {
-                AppLogger.log("translateSelection: reading current selection")
-                let selection = try await self.viewModel.readCurrentSelection()
-                try Task.checkCancellation()
-                AppLogger.log("translateSelection: got selection length=\(selection.text.count)")
-                TranslationStats.shared.recordTranslation()
-                self.viewModel.beginTextTranslation(source: selection.text)
-                self.panelController.show(anchor: selection.anchorRect.map { .rect($0) } ?? .mouse, activate: false)
-                AppLogger.log("translateSelection: panel shown, requesting translation")
-                await self.viewModel.translateSelection(selection)
-                try Task.checkCancellation()
-                AppLogger.log("translateSelection: translation finished")
-            } catch is CancellationError {
-                AppLogger.log("translateSelection: cancelled by newer request")
-            } catch {
-                AppLogger.log("translateSelection: error \(error)")
-                if case AppError.noSelectedText = error {
-                    // Nothing selected — offer the manual editor instead
-                    // of a dead-end error.
-                    self.panelController.showInput(anchor: .mouse)
-                    return
-                }
-                self.viewModel.showError(error)
-                self.panelController.show(anchor: .mouse)
-            }
-        }
-        currentTranslationTask = task
-    }
-
-    /// Screenshot translation has three possible flows:
-    ///
-    ///   1. **Vision OCR ON (default)**: capture → on-device OCR → text →
-    ///      multi-provider text translation. Same UI as selection translation.
-    ///   2. **Vision OCR ON + no text recognised**: auto-fall-back to AI
-    ///      vision so the user still gets a translation. Requires AI to be
-    ///      enabled AND `screenshotModel` configured.
-    ///   3. **Vision OCR OFF**: capture → AI vision directly. Requires AI
-    ///      to be enabled AND `screenshotModel` configured.
-    ///
-    /// When AI is disabled and OCR can't help, we surface a clear error
-    /// instead of letting the underlying request fail with a generic
-    /// "model not configured" message.
-    private func translateScreenshot() {
-        AppLogger.log("translateScreenshot invoked")
-        currentTranslationTask?.cancel()
-        currentScreenshotTask?.cancel()
-        panelController.close()
-        // Lazy permission check: screencapture -i requires Screen Recording
-        // on macOS 10.15+. Without it the subprocess silently produces an
-        // empty file. Catch ahead of time and surface a clean prompt.
-        guard PermissionChecker.isScreenRecordingTrusted else {
-            AppLogger.log("translateScreenshot: screen recording not granted, surfacing error")
-            viewModel.showError(AppError.screenRecordingPermissionRequired)
-            panelController.show(anchor: .mouse)
-            return
-        }
-        let task = Task { [weak self] in
-            guard let self else { return }
-            do {
-                let capture = try await self.screenshotProvider.captureInteractiveScreenshot()
-                try Task.checkCancellation()
-                TranslationStats.shared.recordTranslation()
-                let config = self.settingsStore.configuration
-                if config.screenshotUseVisionOCR {
-                    await self.runOCRThenTranslate(capture: capture)
-                } else {
-                    await self.runAIVisionTranslate(capture: capture)
-                }
-                try Task.checkCancellation()
-            } catch is CancellationError {
-                AppLogger.log("translateScreenshot: cancelled by newer request")
-            } catch {
-                if case AppError.screenshotCancelled = error {
-                    return
-                }
-                self.viewModel.showError(error)
-                self.panelController.show(anchor: .mouse)
-            }
-        }
-        currentScreenshotTask = task
-    }
-
-    /// OCR mode — try local Vision recognition first; on empty result fall
-    /// back to AI vision when it's available, otherwise show a friendly
-    /// "no text + no AI" error. Tooltip shows a transitional "recognising…"
-    /// state while OCR runs, then switches into the regular dual-segment
-    /// text translation UI once text is in hand.
-    private func runOCRThenTranslate(capture: ScreenshotCapture) async {
-        let config = settingsStore.configuration
-        viewModel.beginScreenshotOCR()
-        panelController.show(anchor: screenshotAnchor(for: capture))
-
-        let text: String
-        do {
-            text = try await VisionOCRService.recognize(
-                imageData: capture.imageData,
-                languages: config.ocrLanguages
-            )
-        } catch {
-            AppLogger.log("ocr failed, attempting AI vision fallback: \(error)")
-            // OCR threw (e.g. Vision framework error) — try AI vision if
-            // configured, otherwise tell the user why nothing happened.
-            if Task.isCancelled { return }
-            if isAIVisionAvailable(config: config) {
-                await runAIVisionTranslate(capture: capture, alreadyShowing: true)
-            } else {
-                viewModel.showError(AppError.noScreenshotText)
-            }
-            return
-        }
-
-        // OCR call returned. The detached Task inside VisionOCRService
-        // doesn't honour outer cancellation, so re-check here before we
-        // mutate any state — a newer screenshot may already have replaced
-        // ours and we don't want stale text leaking through.
-        if Task.isCancelled {
-            AppLogger.log("ocr completed but task cancelled, discarding result")
-            return
-        }
-
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Require at least 2 chars so a stray punctuation pick doesn't
-        // masquerade as a successful recognition.
-        if trimmed.count < 2 {
-            AppLogger.log("ocr returned no usable text (\(trimmed.count) chars)")
-            if isAIVisionAvailable(config: config) {
-                AppLogger.log("falling back to AI vision")
-                await runAIVisionTranslate(capture: capture, alreadyShowing: true)
-            } else {
-                AppLogger.log("AI vision unavailable, surfacing no-text error")
-                viewModel.showError(AppError.noScreenshotText)
-            }
-            return
-        }
-
-        AppLogger.log("ocr recognized \(trimmed.count) chars, routing to text translation pipeline")
-        let selection = SelectedText(text: trimmed, anchorRect: nil)
-        viewModel.beginTextTranslation(source: trimmed)
-        await viewModel.translateSelection(selection)
-    }
-
-    /// AI vision path — only run when AI is enabled AND a screenshot
-    /// model is configured. The check is duplicated from
-    /// `isAIVisionAvailable` so the error message can be specific (and so
-    /// we don't make the user squint at a generic 'model not configured'
-    /// trace when the real intent was "AI is off").
-    private func runAIVisionTranslate(capture: ScreenshotCapture, alreadyShowing: Bool = false) async {
-        let config = settingsStore.configuration
-        guard isAIVisionAvailable(config: config) else {
-            AppLogger.log("AI vision unavailable (aiEnabled=\(config.aiEnabled), model='\(config.screenshotModel)')")
-            if !alreadyShowing {
-                panelController.show(anchor: screenshotAnchor(for: capture))
-            }
-            viewModel.showError(config.aiEnabled
-                ? AppError.noScreenshotModelConfigured
-                : AppError.aiDisabledForVision)
-            return
-        }
-        viewModel.beginScreenshotTranslation()
-        if !alreadyShowing {
-            panelController.show(anchor: screenshotAnchor(for: capture))
-        }
-        await viewModel.translateScreenshot(capture)
-    }
-
-    /// Prefer the reverse-engineered screenshot rect (which lets the
-    /// floating panel pick a side that doesn't cover the source) and fall
-    /// back to the raw mouse-release point when rect detection failed.
-    private func screenshotAnchor(for capture: ScreenshotCapture) -> FloatingPanelAnchor {
-        if let rect = capture.recognisedRect {
-            return .rect(rect)
-        }
-        return .point(capture.anchorPoint)
-    }
-
-    private func isAIVisionAvailable(config: AppConfiguration) -> Bool {
-        guard config.aiEnabled else { return false }
-        let model = config.screenshotModel.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !model.isEmpty
-    }
-
-    /// Translate text we already hold — the header refresh (bypassing the
-    /// cache), the manual-entry editor, and external URL-scheme callers.
-    /// The first two already have the panel on screen; `showPanel` covers
-    /// the third by anchoring a fresh tooltip at the mouse. `preservesLineBreaks`
-    /// defaults to the current state's flag, so a refresh treats the text the
-    /// way the first translation did.
-    private func translateText(
-        _ text: String,
-        bypassCache: Bool,
-        showPanel: Bool = false,
-        preservesLineBreaks: Bool? = nil
-    ) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        let keepsLines = preservesLineBreaks ?? viewModel.state.preservesLineBreaks
-        AppLogger.log("translateText invoked length=\(trimmed.count) bypassCache=\(bypassCache) showPanel=\(showPanel) keepsLines=\(keepsLines)")
-        currentTranslationTask?.cancel()
-        currentScreenshotTask?.cancel()
-        let task = Task { [weak self] in
-            guard let self else { return }
-            TranslationStats.shared.recordTranslation()
-            let selection = SelectedText(text: trimmed, anchorRect: nil)
-            self.viewModel.beginTextTranslation(source: trimmed, preservesLineBreaks: keepsLines)
-            if showPanel {
-                // External entry points (e.g. the PopClip extension) have no
-                // tooltip on screen yet; anchor it at the mouse, which is
-                // still next to the selection PopClip was showing over.
-                self.panelController.show(anchor: .mouse, activate: false)
-            }
-            await self.viewModel.translateSelection(
-                selection,
-                bypassCache: bypassCache,
-                preservesLineBreaks: keepsLines
-            )
-        }
-        currentTranslationTask = task
-    }
-
-    // MARK: - URL scheme (PopClip)
-
-    /// Entry point for `jiyi://` URLs. The bundled PopClip extension sends
-    /// `jiyi://translate?text=<percent-encoded selection>`; `URLComponents`
-    /// decodes it back to the original text, newlines included.
-    func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls where url.scheme?.lowercased() == "jiyi" {
-            handleTranslateURL(url)
-        }
-    }
-
-    @objc private func handleGetURLEvent(
-        _ event: NSAppleEventDescriptor,
-        withReplyEvent replyEvent: NSAppleEventDescriptor
-    ) {
-        guard let raw = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
-              let url = URL(string: raw) else {
-            AppLogger.log("GURL event without a URL string")
-            return
-        }
-        guard url.scheme?.lowercased() == "jiyi" else { return }
-        handleTranslateURL(url)
-    }
-
-    private func handleTranslateURL(_ url: URL) {        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            AppLogger.log("Jiyi url unparseable, ignoring")
-            return
-        }
-        let route = components.host
-            ?? components.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        switch route {
-        case "translate":
-            let text = components.queryItems?.first(where: { $0.name == "text" })?.value ?? ""
-            AppLogger.log("jiyi://translate received length=\(text.count)")
-            translateText(text, bypassCache: false, showPanel: true, preservesLineBreaks: false)
-        default:
-            AppLogger.log("unhandled Jiyi url route=\(route)")
-        }
-    }
-
-    private func configureHotKeys(_ configuration: AppConfiguration) {
-        hotKeyMonitor.update(bindings: [
-            GlobalHotKeyMonitor.Binding(
-                id: "text",
-                keyCode: configuration.textHotKey.keyCode,
-                modifiers: configuration.textHotKey.modifiers
-            ) { [weak self] in
-                self?.translateSelection()
-            },
-            GlobalHotKeyMonitor.Binding(
-                id: "screenshot",
-                keyCode: configuration.screenshotHotKey.keyCode,
-                modifiers: configuration.screenshotHotKey.modifiers
-            ) { [weak self] in
-                self?.translateScreenshot()
-            }
-        ])
-    }
-
-    /// The hotkey tap can't start without Accessibility, so a fresh install
-    /// would otherwise ignore ⌥D in complete silence. Prompt at most once per
-    /// app version, so a user who declined isn't nagged on every launch but
-    /// hears about it again after an update. Settings opens alongside so the
-    /// permission rows are in view.
-    private func promptForAccessibilityIfNeeded() {
-        guard !PermissionChecker.isAccessibilityTrusted else { return }
-        let key = "jiyi.accessibilityPromptedVersion"
-        let version = Branding.versionDisplay
-        guard UserDefaults.standard.string(forKey: key) != version else { return }
-        UserDefaults.standard.set(version, forKey: key)
-        AppLogger.log("accessibility missing on launch, prompting (version=\(version))")
-        PermissionChecker.requestAccessibility()
-        settingsWindowController.show(.shortcuts)
-    }
-
-    /// Attempt to bring up the global hotkey tap. Silent — if it fails
-    /// (most commonly because Accessibility is not granted), we log once
-    /// and return. The user discovers the issue through the permissions
-    /// section of the settings panel, which is the canonical place to
-    /// manage grants.
-    private func ensureHotKeyMonitorRunning() {
-        if hotKeyMonitor.start() {
-            didLogMissingPermission = false
-            return
-        }
-
-        if !didLogMissingPermission {
-            AppLogger.log("hotkey monitor unavailable; accessibility permission required")
-            didLogMissingPermission = true
-        }
-    }
-
-    private func startAccessibilityWatch() {
-        accessibilityWatchTimer?.invalidate()
-        let timer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self else { return }
-                self.hotKeyMonitor.reenableIfNeeded()
-                if self.hotKeyMonitor.eventTap == nil {
-                    self.ensureHotKeyMonitorRunning()
-                }
-            }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        accessibilityWatchTimer = timer
-    }
-
-    @objc private func openSettingsFromMenu(_ sender: Any?) {
-        openSettings()
-    }
-
-    private func openSettings() {
-        settingsWindowController.show()
-    }
-
-    private func configureMainMenu() {
-        let mainMenu = NSMenu()
-
-        let appMenuItem = NSMenuItem()
-        let appMenu = NSMenu(title: Branding.appName)
-        let settingsItem = NSMenuItem(
-            title: L.pick("Settings…", "设置…"),
-            action: #selector(openSettingsFromMenu(_:)),
-            keyEquivalent: ","
-        )
-        settingsItem.target = self
-        appMenu.addItem(settingsItem)
-        appMenu.addItem(
-            withTitle: L.pick("Close Window", "关闭窗口"),
-            action: #selector(NSWindow.performClose(_:)),
-            keyEquivalent: "w"
-        )
-        appMenu.addItem(.separator())
-        appMenu.addItem(
-            withTitle: L.pick("Quit \(Branding.appName)", "退出 \(Branding.appName)"),
-            action: #selector(NSApplication.terminate(_:)),
-            keyEquivalent: "q"
-        )
-        appMenuItem.submenu = appMenu
-        mainMenu.addItem(appMenuItem)
-
-        let editMenuItem = NSMenuItem()
-        let editMenu = NSMenu(title: "Edit")
-        editMenu.addItem(withTitle: L.pick("Cut", "剪切"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: L.pick("Copy", "复制"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: L.pick("Paste", "粘贴"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: L.pick("Select All", "全选"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-        editMenuItem.submenu = editMenu
-        mainMenu.addItem(editMenuItem)
-
-        NSApp.mainMenu = mainMenu
     }
 }
