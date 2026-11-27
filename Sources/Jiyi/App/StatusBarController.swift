@@ -99,7 +99,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         // Text only. AppKit gives standard items such as Settings… an icon
         // of its own unless told not to.
         if #available(macOS 27.0, *) {
+            #if canImport(AppKit, _version: 2700)
             item.preferredImageVisibility = .hidden
+            #else
+            // Older SDKs can still set NSMenuItemImageVisibilityHidden on macOS 27.
+            item.setValue(2, forKey: "preferredImageVisibility")
+            #endif
         }
         if let shortcut, let equivalent = shortcut.menuKeyEquivalent {
             item.keyEquivalent = equivalent

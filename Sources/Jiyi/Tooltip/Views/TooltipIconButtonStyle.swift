@@ -9,10 +9,17 @@ struct TooltipIconButtonStyle: ButtonStyle {
     }
 }
 
+private struct TooltipButtonPressedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     /// True inside a tooltip icon button while it is pressed, so its glyph
     /// can play a click motion (see `ResultGlyph.Motion`).
-    @Entry var tooltipButtonPressed = false
+    var tooltipButtonPressed: Bool {
+        get { self[TooltipButtonPressedKey.self] }
+        set { self[TooltipButtonPressedKey.self] = newValue }
+    }
 }
 
 private struct TooltipIconButtonBody: View {
