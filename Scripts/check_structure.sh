@@ -17,18 +17,20 @@ ROOT=Sources/Jiyi
 
 support_files() { find "$ROOT/Support" -name '*.swift' | sort; }
 
-# The first errors of compiling the given files, nothing when they compile.
+# 编译器的退出状态决定检查结果；诊断只用来说明原因。
 typecheck() {
-  /usr/bin/xcrun swiftc -typecheck -swift-version 5 -F "$SPARKLE" "$@" 2>&1 \
-    | grep -E "error:" | grep -v "^ *|" | head -5 || true
+  local diagnostics
+  if ! diagnostics="$(/usr/bin/xcrun swiftc -typecheck -swift-version 5 -target "$(uname -m)-apple-macos14.0" -F "$SPARKLE" "$@" 2>&1)"; then
+    printf '%s\n' "$diagnostics" | head -20 || true
+    return 1
+  fi
 }
 
 # One feature folder with Support/; run by xargs below, one process per folder.
 if [ "${1:-}" = --one ]; then
   files=()
   while IFS= read -r file; do files+=("$file"); done < <(support_files; find "$ROOT/$2" -name '*.swift' | sort)
-  out="$(typecheck "${files[@]}")"
-  [ -z "$out" ] && exit 0
+  if out="$(typecheck "${files[@]}")"; then exit 0; fi
   printf '%s/ uses more than itself and Support/:\n%s\n' "$2" "$out"
   exit 1
 fi
@@ -67,8 +69,7 @@ fi
 
 support=()
 while IFS= read -r file; do support+=("$file"); done < <(support_files)
-out="$(typecheck "${support[@]}")"
-if [ -n "$out" ]; then
+if ! out="$(typecheck "${support[@]}")"; then
   printf 'Support/ does not build on its own:\n%s\n' "$out"
   exit 1
 fi

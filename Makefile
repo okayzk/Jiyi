@@ -9,6 +9,7 @@ test:
 
 # Everything that must pass before a commit.
 check: test release-checks
+	@./Scripts/check_structure.sh --all
 
 # Release (written by release-kit). `check` should depend on release-checks.
 .PHONY: release-checks package release-dry-run release clean-dist
