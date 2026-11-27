@@ -1,30 +1,29 @@
 import Combine
 
 /// 设置窗口从其他功能读取的当前值，以及用户能在面板里触发的操作。
-@MainActor
 final class SettingsServices: ObservableObject {
     let objectWillChange: AnyPublisher<Void, Never>
-    let cacheCounts: () -> (aiCount: Int, apiCount: Int, totalBytes: Int)
-    let dailyCounts: () -> [DailyTranslationCount]
-    let clearCacheAndStats: () -> Void
-    let providerHealth: (TranslationProviderID) -> ProviderHealth
-    let checkAPIProviders: () -> Void
-    let checkAI: (AppConfiguration) async -> ProviderHealth
-    let installedDictionaryName: () -> String?
-    let probeYoudao: () async throws -> Bool
-    let pauseHotKeys: (Bool) -> Void
+    let cacheCounts: @MainActor () -> (aiCount: Int, apiCount: Int, totalBytes: Int)
+    let dailyCounts: @MainActor () -> [DailyTranslationCount]
+    let clearCacheAndStats: @MainActor () -> Void
+    let providerHealth: @MainActor (TranslationProviderID) -> ProviderHealth
+    let checkAPIProviders: @MainActor () -> Void
+    let checkAI: @MainActor (AppConfiguration) async -> ProviderHealth
+    let installedDictionaryName: @MainActor () -> String?
+    let probeYoudao: @MainActor () async throws -> Bool
+    let pauseHotKeys: @MainActor (Bool) -> Void
 
     init(
         objectWillChange: AnyPublisher<Void, Never>,
-        cacheCounts: @escaping () -> (aiCount: Int, apiCount: Int, totalBytes: Int),
-        dailyCounts: @escaping () -> [DailyTranslationCount],
-        clearCacheAndStats: @escaping () -> Void,
-        providerHealth: @escaping (TranslationProviderID) -> ProviderHealth,
-        checkAPIProviders: @escaping () -> Void,
-        checkAI: @escaping (AppConfiguration) async -> ProviderHealth,
-        installedDictionaryName: @escaping () -> String?,
-        probeYoudao: @escaping () async throws -> Bool,
-        pauseHotKeys: @escaping (Bool) -> Void
+        cacheCounts: @escaping @MainActor () -> (aiCount: Int, apiCount: Int, totalBytes: Int),
+        dailyCounts: @escaping @MainActor () -> [DailyTranslationCount],
+        clearCacheAndStats: @escaping @MainActor () -> Void,
+        providerHealth: @escaping @MainActor (TranslationProviderID) -> ProviderHealth,
+        checkAPIProviders: @escaping @MainActor () -> Void,
+        checkAI: @escaping @MainActor (AppConfiguration) async -> ProviderHealth,
+        installedDictionaryName: @escaping @MainActor () -> String?,
+        probeYoudao: @escaping @MainActor () async throws -> Bool,
+        pauseHotKeys: @escaping @MainActor (Bool) -> Void
     ) {
         self.objectWillChange = objectWillChange
         self.cacheCounts = cacheCounts
