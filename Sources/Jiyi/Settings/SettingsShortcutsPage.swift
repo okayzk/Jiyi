@@ -5,6 +5,7 @@ import SwiftUI
 /// Shortcuts: the two global hotkeys and the permissions they depend on.
 /// Owns the hotkey recording and permission polling state.
 struct SettingsShortcutsPage: View {
+    @EnvironmentObject private var services: SettingsServices
     @Binding var draft: AppConfiguration
     var save: () -> Void
 
@@ -111,7 +112,7 @@ struct SettingsShortcutsPage: View {
         stopMonitor()
         recordingTarget = target
         // Otherwise pressing a combination that is already bound fires it.
-        GlobalHotKeyMonitor.bindingsPaused = true
+        services.pauseHotKeys(true)
         shortcutMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             if event.keyCode == UInt16(kVK_Escape) {
                 stopRecording()
@@ -138,7 +139,7 @@ struct SettingsShortcutsPage: View {
     }
 
     private func stopMonitor() {
-        GlobalHotKeyMonitor.bindingsPaused = false
+        services.pauseHotKeys(false)
         if let shortcutMonitor {
             NSEvent.removeMonitor(shortcutMonitor)
             self.shortcutMonitor = nil

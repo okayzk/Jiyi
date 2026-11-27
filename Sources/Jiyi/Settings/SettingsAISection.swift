@@ -4,6 +4,7 @@ import SwiftUI
 /// default: the endpoint, models, timeout and test, AI-only output options,
 /// and the two prompts, which open in a sheet.
 struct SettingsAISection: View {
+    @EnvironmentObject private var services: SettingsServices
     @Binding var draft: AppConfiguration
     var save: () -> Void
     var debouncedSave: () -> Void
@@ -169,7 +170,7 @@ struct SettingsAISection: View {
                     let configuration = draft
                     aiHealth = .checking
                     Task { @MainActor in
-                        aiHealth = await ProviderHealthMonitor.shared.checkAI(configuration: configuration)
+                        aiHealth = await services.checkAI(configuration)
                     }
                 }
                 .disabled(aiHealth == .checking)

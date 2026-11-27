@@ -4,8 +4,7 @@ import SwiftUI
 /// Cache counters + 14-day activity sparkline shown at the bottom of the
 /// General page.
 struct SettingsStatsSection: View {
-    @ObservedObject var cache: TranslationCache
-    @ObservedObject var stats: TranslationStats
+    @EnvironmentObject private var services: SettingsServices
     /// When true, renders bare rows for use inside an advanced card instead
     /// of wrapping itself in another `SettingsSection`.
     var embedded: Bool = false
@@ -24,7 +23,8 @@ struct SettingsStatsSection: View {
     }
 
     private var statsContent: some View {
-        HStack(spacing: 12) {
+        let cache = services.cacheCounts()
+        return HStack(spacing: 12) {
             statBlock(label: L.pick("AI", "AI"), value: "\(cache.aiCount)")
             Divider().frame(height: 28)
             statBlock(label: L.pick("API", "API"), value: "\(cache.apiCount)")
@@ -34,9 +34,7 @@ struct SettingsStatsSection: View {
             statsSparkline
             Spacer(minLength: 6)
             Button(L.pick("Clear", "清空")) {
-                cache.clear()
-                stats.clear()
-                DictionaryCache.shared.clear()
+                services.clearCacheAndStats()
             }
             .controlSize(.small)
             .fixedSize()
@@ -58,9 +56,7 @@ struct SettingsStatsSection: View {
     /// follows the mouse. Hidden axes since at 70pt wide the visual is
     /// a glance-able shape, not a precise reading.
     private var statsSparkline: some View {
-        // Touch revision so this view re-evaluates whenever stats change.
-        _ = stats.revision
-        let series = stats.dailyCounts(days: 14)
+        let series = services.dailyCounts()
         let maxValue = max(1, series.map(\.total).max() ?? 1)
         let selectedEntry = sparklineSelectedDate.flatMap { date in
             series.min(by: {
@@ -118,7 +114,7 @@ struct SettingsStatsSection: View {
         .frame(width: 70, height: 22)
     }
 
-    private func sparklineHoverContent(for entry: TranslationStats.DailyEntry) -> some View {
+    private func sparklineHoverContent(for entry: DailyTranslationCount) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(Self.hoverDateFormatter.string(from: entry.date))
                 .font(.system(size: 11, weight: .semibold))
@@ -181,7 +177,7 @@ struct SettingsStatsSection: View {
     /// visual rhythm of weather / activity widgets that pair a big
     /// number with a small unit.
     private var cacheSizeStatBlock: some View {
-        let formatted = Self.byteFormatter.string(fromByteCount: Int64(cache.totalBytes))
+        let formatted = Self.byteFormatter.string(fromByteCount: Int64(services.cacheCounts().totalBytes))
         let parts = formatted.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
         let number = parts.first.map(String.init) ?? formatted
         let unit = parts.count > 1 ? String(parts[1]) : ""

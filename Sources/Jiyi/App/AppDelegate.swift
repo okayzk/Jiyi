@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     )
     private lazy var settingsWindowController = SettingsWindowController(
-        store: settingsStore,
+        store: settingsStore, services: Self.settingsServices(),
         onQuit: { NSApp.terminate(nil) }
     )
     private lazy var statusBarController = StatusBarController(

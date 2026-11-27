@@ -18,12 +18,6 @@ import Foundation
 final class TranslationStats: ObservableObject {
     static let shared = TranslationStats()
 
-    struct DailyEntry: Equatable {
-        let date: Date
-        let total: Int
-        let new: Int
-    }
-
     /// Per-day buckets. Keys are calendar-day-start Dates so equality
     /// lines up regardless of when in the day the entry was recorded.
     private var buckets: [Date: DailyBucket] = [:]
@@ -69,14 +63,14 @@ final class TranslationStats: ObservableObject {
     /// Returns the last `days` days as a dense series, oldest first.
     /// Empty days come back with zeros so callers can draw an unbroken
     /// line series.
-    func dailyCounts(days: Int = 14) -> [DailyEntry] {
+    func dailyCounts(days: Int = 14) -> [DailyTranslationCount] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
-        var result: [DailyEntry] = []
+        var result: [DailyTranslationCount] = []
         for offset in stride(from: days - 1, through: 0, by: -1) {
             if let d = calendar.date(byAdding: .day, value: -offset, to: today) {
                 let b = buckets[d] ?? DailyBucket()
-                result.append(DailyEntry(date: d, total: b.total, new: b.new))
+                result.append(DailyTranslationCount(date: d, total: b.total, new: b.new))
             }
         }
         return result

@@ -50,13 +50,15 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     private let store: SettingsStore
+    private let services: SettingsServices
     private let onQuit: () -> Void
     private var window: NSWindow?
     private var tabs: SettingsTabViewController?
     private var languageObserver: AnyCancellable?
 
-    init(store: SettingsStore, onQuit: @escaping () -> Void) {
+    init(store: SettingsStore, services: SettingsServices, onQuit: @escaping () -> Void) {
         self.store = store
+        self.services = services
         self.onQuit = onQuit
         super.init()
     }
@@ -82,7 +84,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         tabs.tabStyle = .toolbar
         tabs.transitionOptions = []
         for pane in Pane.allCases {
-            let host = NSHostingController(rootView: SettingsPaneRoot(model: model, pane: pane, onQuit: onQuit))
+            let root = SettingsPaneRoot(model: model, pane: pane, onQuit: onQuit)
+                .environmentObject(services)
+            let host = NSHostingController(rootView: root)
             host.sizingOptions = [.preferredContentSize]
             host.title = pane.title
             let item = NSTabViewItem(viewController: host)

@@ -8,8 +8,6 @@ struct SettingsAdvancedPage: View {
     var debouncedSave: () -> Void
     var resetToDefaults: () -> Void
 
-    @ObservedObject private var cache = TranslationCache.shared
-    @ObservedObject private var stats = TranslationStats.shared
     @State private var confirmingReset = false
 
     var body: some View {
@@ -17,7 +15,7 @@ struct SettingsAdvancedPage: View {
             ocrSection
             cacheSection
             SettingsSection(title: L.pick("Stats", "统计")) {
-                SettingsStatsSection(cache: cache, stats: stats, embedded: true)
+                SettingsStatsSection(embedded: true)
             }
             Button(L.pick("Restore Defaults…", "恢复默认设置…")) {
                 confirmingReset = true

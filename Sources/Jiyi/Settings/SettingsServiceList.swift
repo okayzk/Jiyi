@@ -9,7 +9,7 @@ struct SettingsServiceList: View {
     @Binding var draft: AppConfiguration
     var save: () -> Void
 
-    @ObservedObject private var health = ProviderHealthMonitor.shared
+    @EnvironmentObject private var services: SettingsServices
 
     var body: some View {
         let services = draft.orderedServices
@@ -19,7 +19,7 @@ struct SettingsServiceList: View {
         }) { kind, index in
             row(kind, index: index)
         }
-        .onAppear { health.checkAPIProviders() }
+        .onAppear { self.services.checkAPIProviders() }
     }
 
     private func row(_ kind: TranslationProviderID, index: Int) -> some View {
@@ -31,7 +31,7 @@ struct SettingsServiceList: View {
                     Text(name)
                         .font(SettingsStyle.rowTitleFont)
                     if kind == .google || kind == .microsoft || kind == .deepl {
-                        ProviderHealthIndicator(health: health.status(for: kind))
+                        ProviderHealthIndicator(health: services.providerHealth(kind))
                     }
                 }
                 if let subtitle = subtitle(kind) {

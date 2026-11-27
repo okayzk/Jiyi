@@ -1,8 +1,32 @@
+import Combine
 import Foundation
 
 /// Joins the features: what the tooltip's sessions take from translation,
 /// dictionary and selection, as callbacks.
 extension AppDelegate {
+    static func settingsServices() -> SettingsServices {
+        let cache = TranslationCache.shared
+        let stats = TranslationStats.shared
+        let health = ProviderHealthMonitor.shared
+        return SettingsServices(
+            objectWillChange: Publishers.Merge3(cache.objectWillChange, stats.objectWillChange, health.objectWillChange)
+                .eraseToAnyPublisher(),
+            cacheCounts: { (cache.aiCount, cache.apiCount, cache.totalBytes) },
+            dailyCounts: { stats.dailyCounts(days: 14) },
+            clearCacheAndStats: {
+                cache.clear()
+                stats.clear()
+                DictionaryCache.shared.clear()
+            },
+            providerHealth: health.status(for:),
+            checkAPIProviders: { health.checkAPIProviders() },
+            checkAI: health.checkAI(configuration:),
+            installedDictionaryName: { AppleDictionaryService.shared.installedDictionaryName() },
+            probeYoudao: { try await YoudaoDictionaryService().lookup("hello") != nil },
+            pauseHotKeys: { GlobalHotKeyMonitor.bindingsPaused = $0 }
+        )
+    }
+
     static func sessionServices(selection: SelectedTextProvider) -> SessionServices {
         SessionServices(
             readSelection: { try await selection.selectedText() },

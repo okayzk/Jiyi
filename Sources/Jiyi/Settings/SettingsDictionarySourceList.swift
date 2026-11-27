@@ -10,6 +10,7 @@ import SwiftUI
 /// Install… while the English-Chinese dictionary is missing, checked again
 /// whenever the user comes back from Dictionary.app.
 struct SettingsDictionarySourceList: View {
+    @EnvironmentObject private var services: SettingsServices
     @Binding var draft: AppConfiguration
     var save: () -> Void
 
@@ -115,9 +116,9 @@ struct SettingsDictionarySourceList: View {
     private func checkYoudao() async {
         youdaoHealth = .checking
         do {
-            youdaoHealth = try await YoudaoDictionaryService().lookup("hello") == nil
-                ? .unreachable(L.pick("No entry returned", "没有返回释义"))
-                : .reachable
+            youdaoHealth = try await services.probeYoudao()
+                ? .reachable
+                : .unreachable(L.pick("No entry returned", "没有返回释义"))
         } catch is CancellationError {
             youdaoHealth = .unknown
         } catch {
@@ -129,7 +130,7 @@ struct SettingsDictionarySourceList: View {
     /// Reads the installed dictionaries, a few milliseconds. The row keeps
     /// its last answer meanwhile, so the Install button doesn't blink.
     private func checkAppleDictionary() {
-        let name = AppleDictionaryService.shared.installedDictionaryName()
+        let name = services.installedDictionaryName()
         appleDictionaryName = name
         appleHealth = name == nil ? .unreachable("Dictionary not installed") : .reachable
     }
