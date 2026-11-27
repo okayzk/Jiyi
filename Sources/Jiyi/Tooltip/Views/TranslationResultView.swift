@@ -158,19 +158,20 @@ struct TranslationResultView: View {
             .padding(.top, 10)
             .padding(.bottom, isInput ? 10 : 14)
             .frame(width: preferredTooltipWidth, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                 naturalHeights[isVisible] = height
             }
-        // A scroll view only when the content is taller than the room left on
-        // screen. It is backed by NSScrollView, inside which SwiftUI doesn't
-        // animate layout, so results landing jumped instead of sliding.
-        let overflows = (naturalHeights[isVisible] ?? 0) > layout.maxContentHeight
+        let height = naturalHeights[isVisible] ?? 0
+        // 展开后需要滚动时，折叠状态也沿用同一个容器，避免点击原文时重建标题和词条。
+        let expandedHeight = hasDisclosure ? naturalHeights[false] ?? 0 : 0
+        let limit = layout.maxContentHeight
         return Group {
-            if overflows {
+            if isVisible && max(height, expandedHeight) > limit {
                 ScrollView { stack }
-                    .frame(height: layout.maxContentHeight)
+                    .frame(height: min(height, limit))
             } else {
-                stack
+                stack.frame(maxHeight: isVisible ? nil : limit, alignment: .top)
             }
         }
         .fixedSize(horizontal: true, vertical: true)
