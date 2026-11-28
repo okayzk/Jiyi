@@ -61,7 +61,7 @@ When a release fixes a bug that is not on this list, add its reproduction here i
 3. Every change is saved at once and survives a restart; Reset restores defaults but keeps the AI URL, key and models.
 4. The API page shows a reachability dot for each provider; the AI page's Test reports the draft configuration.
 5. Launch at login: turn it on, log out and in, and Targo is running.
-6. Updates: "Check for updates automatically" and "Check Now" are enabled in the packaged app; Check Now answers (up to date, or the new version) within a few seconds.
+6. Updates: Automatic Updates and Check for Updates… are enabled in the packaged app; Never hides the check interval; Check for Updates… answers (up to date, or the new version) within a few seconds.
 
 ## Languages
 

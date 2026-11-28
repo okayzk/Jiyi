@@ -4,9 +4,9 @@ import Sparkle
 
 /// New versions, found and installed by Sparkle from the signed appcast named in
 /// Info.plist (`SUFeedURL` and `SUPublicEDKey`, written by `Scripts/build.sh`). Sparkle
-/// shows its own windows. Automatic checks are on by default (once a day, set by
-/// `SUEnableAutomaticChecks` so Sparkle does not ask first) and the user can turn them
-/// off in Settings.
+/// shows its own windows. By default it checks once a day and asks before installing
+/// (`SUEnableAutomaticChecks`, so Sparkle does not ask first); Settings changes the
+/// `policy` and the `interval`.
 ///
 /// `swift run` has no Info.plist, and a build made before the update key existed has no
 /// public key: neither can verify an update, so the updater is never started there and
@@ -44,11 +44,25 @@ final class Updater: ObservableObject {
 
     var isAvailable: Bool { controller != nil }
 
-    var automaticallyChecksForUpdates: Bool {
-        get { controller?.updater.automaticallyChecksForUpdates ?? false }
+    var policy: UpdatePolicy {
+        get {
+            guard let updater = controller?.updater else { return .manual }
+            return UpdatePolicy(checks: updater.automaticallyChecksForUpdates,
+                                installs: updater.automaticallyDownloadsUpdates)
+        }
         set {
             objectWillChange.send()
-            controller?.updater.automaticallyChecksForUpdates = newValue
+            controller?.updater.automaticallyChecksForUpdates = newValue.checks
+            controller?.updater.automaticallyDownloadsUpdates = newValue.installs
+        }
+    }
+
+    /// Seconds between automatic checks, one of `UpdatePolicy.intervals`.
+    var interval: TimeInterval {
+        get { UpdatePolicy.interval(nearest: controller?.updater.updateCheckInterval ?? UpdatePolicy.intervals[0]) }
+        set {
+            objectWillChange.send()
+            controller?.updater.updateCheckInterval = newValue
         }
     }
 

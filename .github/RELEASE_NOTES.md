@@ -17,7 +17,7 @@
 7. **Both Directions**: Text already in your target language is translated into your second language instead.
 8. **Pinned Notes**: Pin a translation as a floating note that keeps all its controls, and unpin it back into the tooltip.
 9. **PopClip**: The bundled extension adds a Targo button to PopClip that translates the selection.
-10. **Updates Itself**: Targo checks for a new version once a day and installs it with one click, and the check can be turned off in Settings.
+10. **Updates Itself**: Targo checks for a new version every day and asks before installing it; in Settings it can install on its own, check weekly or monthly, or never.
 
 ### 更新日志
 1. **一个快捷键，哪里都能用**：在任何应用里选中文字按 ⌥D，译文就出现在旁边，你正在用的应用不会失去焦点。
@@ -29,6 +29,6 @@
 7. **双向翻译**：选中的文字本来就是目标语言时，会自动翻成你设的第二语言。
 8. **钉成便签**：把译文钉成悬浮便签，切换和折叠这些操作都还在，也能再放回浮窗里。
 9. **PopClip 扩展**：装上附带的扩展，PopClip 栏里会多一个寄译按钮，点一下就翻译选中的文字。
-10. **自动更新**：每天检查一次新版本，一键安装，也可以在设置里关掉自动检查。
+10. **自动更新**：每天检查一次新版本，安装前先询问；也可以在设置里改成自动安装、每周或每月检查，或者从不检查。
 
 > https://github.com/okayzk/Jiyi

@@ -47,22 +47,43 @@ struct SettingsGeneralPage: View {
         }
     }
 
-    /// Sparkle keeps the automatic-check flag in its own defaults, not in
-    /// `AppConfiguration`, so it is saved at once and Reset leaves it alone.
+    /// Sparkle keeps these in its own defaults, not in `AppConfiguration`, so
+    /// they are saved at once and Reset leaves them alone. Never hides the
+    /// interval; Check for Updates stays available underneath.
     private var updatesSection: some View {
         SettingsSection {
-            SettingsToggleRow(
-                title: L.pick("Check for Updates Automatically", "自动检查更新"),
-                subtitle: updater.isAvailable
-                    ? L.pick("Once a day", "每天一次")
-                    : L.pick("Only in the installed app", "仅安装后的 app 可用"),
-                id: "settings.general.automaticUpdates",
-                isOn: Binding(
-                    get: { updater.automaticallyChecksForUpdates },
-                    set: { updater.automaticallyChecksForUpdates = $0 }
-                )
-            )
+            SettingsRow(
+                title: L.pick("Automatic Updates", "自动更新"),
+                subtitle: updater.isAvailable ? nil : L.pick("Only in the installed app", "仅安装后的 app 可用"),
+                id: "settings.general.updatePolicy"
+            ) {
+                Picker(L.pick("Automatic Updates", "自动更新"), selection: Binding(
+                    get: { updater.policy },
+                    set: { updater.policy = $0 }
+                )) {
+                    Text(L.pick("Never", "从不")).tag(UpdatePolicy.manual)
+                    Text(L.pick("Check and Ask to Install", "检查后询问")).tag(UpdatePolicy.ask)
+                    Text(L.pick("Install Automatically", "自动下载并安装")).tag(UpdatePolicy.automatic)
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
             .disabled(!updater.isAvailable)
+            if updater.policy != .manual {
+                SettingsRowDivider()
+                SettingsRow(title: L.pick("Check", "检查频率"), id: "settings.general.updateInterval") {
+                    Picker(L.pick("Check", "检查频率"), selection: Binding(
+                        get: { updater.interval },
+                        set: { updater.interval = $0 }
+                    )) {
+                        Text(L.pick("Every Day", "每天")).tag(UpdatePolicy.intervals[0])
+                        Text(L.pick("Every Week", "每周")).tag(UpdatePolicy.intervals[1])
+                        Text(L.pick("Every Month", "每月")).tag(UpdatePolicy.intervals[2])
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                }
+            }
             SettingsRowDivider()
             SettingsRow(
                 title: "\(Branding.appName) \(Branding.versionDisplay)",
