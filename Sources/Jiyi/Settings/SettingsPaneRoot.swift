@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import SwiftUI
 
 /// Routes one tab to its pane. Observing the model here re-renders the pane
@@ -26,6 +27,8 @@ struct SettingsPaneRoot: View {
                 debouncedSave: model.debouncedSave,
                 resetToDefaults: model.resetToDefaults
             )
+        case .about:
+            SettingsAboutPage()
         }
     }
 }

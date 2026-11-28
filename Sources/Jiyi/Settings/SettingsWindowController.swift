@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import AppKit
 import Combine
 import SwiftUI
@@ -14,6 +15,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         case dictionary
         case shortcuts
         case advanced
+        case about
 
         var title: String {
             switch self {
@@ -23,6 +25,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             case .dictionary: return L.pick("Dictionary", "词典")
             case .shortcuts: return L.pick("Shortcuts", "快捷键")
             case .advanced: return L.pick("Advanced", "高级")
+            case .about: return L.pick("About", "关于")
             }
         }
 
@@ -34,6 +37,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             case .dictionary: return "book"
             case .shortcuts: return "keyboard"
             case .advanced: return "slider.horizontal.3"
+            case .about: return "info.circle"
             }
         }
 
@@ -45,6 +49,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             case .dictionary: return "settings.dictionary"
             case .shortcuts: return "settings.shortcuts"
             case .advanced: return "settings.advanced"
+            case .about: return "settings.about"
             }
         }
     }
