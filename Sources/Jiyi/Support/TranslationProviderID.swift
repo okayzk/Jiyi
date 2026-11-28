@@ -38,8 +38,8 @@ extension TranslationProviderID {
     }
 
     /// False for services that need a newer macOS than this build is
-    /// running on. Keep them out of settings lists and switch menus
-    /// instead of offering a provider that can never run.
+    /// running on. Such a service never runs and stays out of switch menus;
+    /// Settings lists it dimmed with "Requires macOS 26".
     var isRuntimeAvailable: Bool {
         switch self {
         case .system:

@@ -85,15 +85,17 @@ struct SettingsGeneralPage: View {
                 }
             }
             SettingsRowDivider()
-            SettingsRow(
-                title: "\(Branding.appName) \(Branding.versionDisplay)",
-                id: "settings.general.checkForUpdates"
-            ) {
+            // The version is on the About page; here only the button.
+            HStack {
+                Spacer(minLength: 0)
                 Button(L.pick("Check for Updates…", "检查更新…")) {
                     updater.checkNow()
                 }
                 .disabled(!updater.canCheckForUpdates)
+                .accessibilityIdentifier("settings.general.checkForUpdates")
             }
+            .padding(.vertical, SettingsStyle.rowVerticalPadding)
+            .frame(minHeight: SettingsStyle.rowMinHeight)
         }
     }
 
