@@ -1,6 +1,7 @@
+// Modified by Targo contributors.
 import SwiftUI
 
-/// Appearance: everything about how Jiyi looks, from the interface language
+/// Appearance: everything about how Targo looks, from the interface language
 /// to how the translation window lays out its results.
 struct SettingsAppearancePage: View {
     @Binding var draft: AppConfiguration
