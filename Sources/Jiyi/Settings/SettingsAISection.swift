@@ -36,7 +36,7 @@ struct SettingsAISection: View {
                 SettingsSecureRow(
                     title: "API Key",
                     text: $draft.apiKey,
-                    placeholder: L.pick("Optional, stored on this Mac", "可留空，仅保存在本机"),
+                    placeholder: L.pick("Optional, kept in Keychain", "可留空，存在钥匙串"),
                     id: "settings.ai.apiKey",
                     onChange: debouncedSave
                 )

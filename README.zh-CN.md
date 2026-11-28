@@ -142,7 +142,7 @@ API 子页还有可选的 **回退** 开关：某个 provider 失败或不可达
 进入 **AI 翻译** 子页：
 
 - **Base URL** — 任何 OpenAI 兼容接口，例如 `https://api.openai.com/v1`、`http://localhost:11434/v1`（Ollama）、`https://generativelanguage.googleapis.com/v1beta/openai/`（Gemini OpenAI 兼容层）
-- **API Key** — 本地保存在 `~/Library/Preferences/io.github.okayzk.Jiyi.plist`
+- **API Key** — 保存在登录钥匙串（条目 `io.github.okayzk.Jiyi`）；清空此栏即删除
 - **翻译模型** — 划词翻译用的模型名（如 `gpt-4o-mini`、`qwen2.5:7b`）
 - **模型类型** — 「通用大模型」（多义项、音标、智能注释）或「翻译专用模型」（如 Index-Translate，只返回译文）
 - **超时** — 单次 AI 请求的空闲等待上限（Google / Microsoft 固定 15 秒，DeepL 20 秒）

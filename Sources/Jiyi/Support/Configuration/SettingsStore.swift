@@ -15,8 +15,12 @@ final class SettingsStore: ObservableObject {
     }
 
     func save(_ configuration: AppConfiguration) throws {
-        let data = try JSONEncoder().encode(configuration)
-        UserDefaults.standard.set(data, forKey: AppConfiguration.storageKey)
+        // Only an edited key touches the keychain, so a JIYI_API_KEY override
+        // is never persisted by saving some other setting.
+        if configuration.apiKey != self.configuration.apiKey {
+            APIKeyStore.write(configuration.apiKey)
+        }
+        AppConfiguration.storeWithoutKey(configuration)
         self.configuration = configuration
         let now = Date()
         UserDefaults.standard.set(now, forKey: Self.lastSavedAtKey)

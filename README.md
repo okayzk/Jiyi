@@ -142,7 +142,7 @@ At the bottom of the General section, **Check for updates automatically** (on by
 Inside **AI Translation** subpage:
 
 - **Base URL** — any OpenAI-compatible endpoint, e.g. `https://api.openai.com/v1`, `http://localhost:11434/v1` (Ollama), `https://generativelanguage.googleapis.com/v1beta/openai/` (Gemini OpenAI-compat)
-- **API Key** — kept locally in `~/Library/Preferences/io.github.okayzk.Jiyi.plist`
+- **API Key** — kept in the login keychain (item `io.github.okayzk.Jiyi`); clearing the field deletes it
 - **Translation Model** — model name to use for selection translation (e.g. `gpt-4o-mini`, `qwen2.5:7b`)
 - **Model Type** — *General LLM* (senses, phonetics, explanations) or *Translation-Only* (models such as Index-Translate: plain translation)
 - **Timeout** — idle limit per AI request (Google / Microsoft use a fixed 15 s, DeepL 20 s)
