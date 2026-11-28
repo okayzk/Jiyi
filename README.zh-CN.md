@@ -6,11 +6,11 @@
   <p><sub>名字出自《礼记·王制》：“五方之民，言语不通……东方曰寄，南方曰象，西方曰狄鞮，北方曰译。”英文名 Targo 取自阿卡德语 <i>targumannu</i>（译员），也可读作 Target + Go。</sub></p>
   <p><a href="README.md">English</a> · 简体中文</p>
   <p>
-    <a href="https://github.com/okayzk/Jiyi/releases/latest">下载</a> ·
+    <a href="https://github.com/okayzk/Targo/releases/latest">下载</a> ·
     <a href="#功能">功能</a> ·
     <a href="#常见问题">常见问题</a>
   </p>
-  <a href="https://github.com/okayzk/Jiyi/releases"><img src="https://img.shields.io/github/v/tag/okayzk/Jiyi?label=version&style=flat-square" alt="版本"></a>
+  <a href="https://github.com/okayzk/Targo/releases"><img src="https://img.shields.io/github/v/tag/okayzk/Targo?label=version&style=flat-square" alt="版本"></a>
   <img src="https://img.shields.io/badge/macOS-15%2B-black?style=flat-square&logo=apple" alt="macOS 15+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT%20%2B%20Apache--2.0-blue.svg?style=flat-square" alt="MIT 与 Apache 2.0"></a>
   <p><sub>同一作者的另一款 App：<a href="https://github.com/okayzk/Kamira">Kamira</a>，轻量的 macOS 截图与录屏工具。寄译的截图都是 AI 使用 Kamira 自主拍摄的。</sub></p>
@@ -32,7 +32,7 @@
 
 需要 **macOS 15 或更高版本**，支持 Apple 芯片和 Intel。
 
-1. [下载最新版本](https://github.com/okayzk/Jiyi/releases/latest)，打开 `Targo.dmg`，把 App 拖进「应用程序」。
+1. [下载最新版本](https://github.com/okayzk/Targo/releases/latest)，打开 `Targo.dmg`，把 App 拖进「应用程序」。
 2. 打开寄译，菜单栏会出现一只飞雁。
 3. 按提示允许**辅助功能**（系统设置 → 隐私与安全性 → 辅助功能），快捷键需要它。
 4. 选中一段文字，按 `⌥D`。
@@ -95,8 +95,8 @@ xattr -dr com.apple.quarantine /Applications/Targo.app
 需要 macOS 15 SDK 或更新版本（液态玻璃需要 Xcode 26）。
 
 ```bash
-git clone https://github.com/okayzk/Jiyi.git
-cd Jiyi
+git clone https://github.com/okayzk/Targo.git
+cd Targo
 make build && open build/Targo.app
 make check
 ```

@@ -6,11 +6,11 @@
   <p><sub>The name comes from <i>targumannu</i>, Akkadian for interpreter, and reads as Target + Go. Its Chinese name, 寄译, joins two old words for interpreters from the <i>Book of Rites</i>: those of the east were called <i>ji</i>, those of the north <i>yi</i>.</sub></p>
   <p>English · <a href="README.zh-CN.md">简体中文</a></p>
   <p>
-    <a href="https://github.com/okayzk/Jiyi/releases/latest">Download</a> ·
+    <a href="https://github.com/okayzk/Targo/releases/latest">Download</a> ·
     <a href="#features">Features</a> ·
     <a href="#faq">FAQ</a>
   </p>
-  <a href="https://github.com/okayzk/Jiyi/releases"><img src="https://img.shields.io/github/v/tag/okayzk/Jiyi?label=version&style=flat-square" alt="Version"></a>
+  <a href="https://github.com/okayzk/Targo/releases"><img src="https://img.shields.io/github/v/tag/okayzk/Targo?label=version&style=flat-square" alt="Version"></a>
   <img src="https://img.shields.io/badge/macOS-15%2B-black?style=flat-square&logo=apple" alt="macOS 15+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT%20%2B%20Apache--2.0-blue.svg?style=flat-square" alt="MIT and Apache 2.0"></a>
   <p><sub>Also by okayzk: <a href="https://github.com/okayzk/Kamira">Kamira</a>, a light screenshot and screen-recording app for macOS. Targo's screenshots were taken by AI, using Kamira on its own.</sub></p>
@@ -32,7 +32,7 @@
 
 Requires **macOS 15 or later**, on Apple silicon or Intel.
 
-1. [Download the latest release](https://github.com/okayzk/Jiyi/releases/latest), open `Targo.dmg`, and drag the app into Applications.
+1. [Download the latest release](https://github.com/okayzk/Targo/releases/latest), open `Targo.dmg`, and drag the app into Applications.
 2. Open Targo. A flying goose appears in the menu bar.
 3. Allow **Accessibility** when asked (System Settings → Privacy & Security → Accessibility). The hotkeys need it.
 4. Select some text and press `⌥D`.
@@ -95,8 +95,8 @@ Change them under **Settings → Shortcuts**.
 Requires the macOS 15 SDK or later (Xcode 26 for Liquid Glass).
 
 ```bash
-git clone https://github.com/okayzk/Jiyi.git
-cd Jiyi
+git clone https://github.com/okayzk/Targo.git
+cd Targo
 make build && open build/Targo.app
 make check
 ```

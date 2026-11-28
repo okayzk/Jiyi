@@ -11,7 +11,7 @@ icon: icon.png
 url: "jiyi://translate?text=***"
 app:
   name: "Targo"
-  link: "https://github.com/okayzk/Jiyi"
+  link: "https://github.com/okayzk/Targo"
   checkInstalled: true
   bundleIdentifiers:
     - "io.github.okayzk.Jiyi"

@@ -1,7 +1,7 @@
 <!-- Modified by Targo contributors. -->
 # 寄译 PopClip 扩展
 
-选中文本后，在 PopClip 里点一下 **寄译**，即可把文本交给 [寄译](https://github.com/okayzk/Jiyi) 翻译，浮窗会出现在鼠标附近。
+选中文本后，在 PopClip 里点一下 **寄译**，即可把文本交给 [寄译](https://github.com/okayzk/Targo) 翻译，浮窗会出现在鼠标附近。
 
 ## 工作方式
 

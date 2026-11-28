@@ -2,7 +2,7 @@
 <!-- Modified by Targo contributors. -->
 
 <div align="center">
-  <img src="https://raw.githubusercontent.com/okayzk/Jiyi/main/docs/icon.png" alt="Targo" width="120" height="120" />
+  <img src="https://raw.githubusercontent.com/okayzk/Targo/main/docs/icon.png" alt="Targo" width="120" height="120" />
   <h1 style="margin: 12px 0 6px;">Targo v0.1.0</h1>
   <p><em>A tiny menu-bar translator for macOS.</em></p>
 </div>
@@ -31,4 +31,4 @@
 9. **PopClip 扩展**：装上附带的扩展，PopClip 栏里会多一个寄译按钮，点一下就翻译选中的文字。
 10. **自动更新**：每天检查一次新版本，安装前先询问；也可以在设置里改成自动安装、每周或每月检查，或者从不检查。
 
-> https://github.com/okayzk/Jiyi
+> https://github.com/okayzk/Targo
