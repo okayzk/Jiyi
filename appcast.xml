@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+  <channel>
+    <title>Targo</title>
+    <item>
+      <title>v0.1.0 Ji</title>
+      <pubDate>Sat, 28 Nov 2026 13:39:07 GMT</pubDate>
+      <sparkle:version>1</sparkle:version>
+      <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <link>https://github.com/okayzk/Jiyi/releases/tag/v0.1.0</link>
+      <description>&lt;h3&gt;Changelog&lt;/h3&gt;&lt;ol&gt;&lt;li&gt;&lt;b&gt;One Hotkey, Anywhere&lt;/b&gt;: Select text in any app and press ⌥D; the translation appears next to it while the app you were in keeps focus.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Type to Translate&lt;/b&gt;: Press ⌥D with nothing selected and a text box opens for typing or pasting, with the original kept above the result for another pass.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Screenshot Translation&lt;/b&gt;: Press ⌥S and drag over a region; its text is recognised on your Mac and translated like a selection.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Sources Side by Side&lt;/b&gt;: Google, Microsoft, DeepL and, on macOS 26, Apple's on-device translation work without any key, and each result can be switched to another service or collapsed.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Your Own AI&lt;/b&gt;: Connect any OpenAI-compatible endpoint for several meanings, phonetics and short explanations, streamed as they are written; translation-only models such as Index-Translate work too.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Dictionary Card&lt;/b&gt;: English words and short phrases get UK and US pronunciation, grouped senses and bilingual examples, with macOS's own dictionary as the offline fallback.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Both Directions&lt;/b&gt;: Text already in your target language is translated into your second language instead.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Pinned Notes&lt;/b&gt;: Pin a translation as a floating note that keeps all its controls, and unpin it back into the tooltip.&lt;/li&gt;&lt;li&gt;&lt;b&gt;PopClip&lt;/b&gt;: The bundled extension adds a Targo button to PopClip that translates the selection.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Updates Itself&lt;/b&gt;: Targo checks for a new version every day and asks before installing it; in Settings it can install on its own, check weekly or monthly, or never.&lt;/li&gt;&lt;/ol&gt;&lt;h3&gt;更新日志&lt;/h3&gt;&lt;ol&gt;&lt;li&gt;&lt;b&gt;一个快捷键，哪里都能用&lt;/b&gt;：在任何应用里选中文字按 ⌥D，译文就出现在旁边，你正在用的应用不会失去焦点。&lt;/li&gt;&lt;li&gt;&lt;b&gt;打字也能翻&lt;/b&gt;：什么都没选时按 ⌥D 会弹出输入框，可以直接打字或粘贴，原文留在译文上方，随时改了再翻。&lt;/li&gt;&lt;li&gt;&lt;b&gt;截图翻译&lt;/b&gt;：按 ⌥S 框选一块区域，里面的文字在本机识别出来，再像划词一样翻译。&lt;/li&gt;&lt;li&gt;&lt;b&gt;多个来源并排对照&lt;/b&gt;：Google、Microsoft、DeepL，以及 macOS 26 上苹果的本地翻译，都不用填任何密钥；每条结果都能换成别的服务或折叠起来。&lt;/li&gt;&lt;li&gt;&lt;b&gt;接上你自己的 AI&lt;/b&gt;：填一个 OpenAI 兼容接口，就能看到多个义项、音标和简短解释，边生成边显示；也支持 Index-Translate 这类翻译专用模型。&lt;/li&gt;&lt;li&gt;&lt;b&gt;查词卡片&lt;/b&gt;：英文单词和短语会显示英美音标与发音、按词性分组的释义和双语例句，没网时改用 macOS 自带词典。&lt;/li&gt;&lt;li&gt;&lt;b&gt;双向翻译&lt;/b&gt;：选中的文字本来就是目标语言时，会自动翻成你设的第二语言。&lt;/li&gt;&lt;li&gt;&lt;b&gt;钉成便签&lt;/b&gt;：把译文钉成悬浮便签，切换和折叠这些操作都还在，也能再放回浮窗里。&lt;/li&gt;&lt;li&gt;&lt;b&gt;PopClip 扩展&lt;/b&gt;：装上附带的扩展，PopClip 栏里会多一个寄译按钮，点一下就翻译选中的文字。&lt;/li&gt;&lt;li&gt;&lt;b&gt;自动更新&lt;/b&gt;：每天检查一次新版本，安装前先询问；也可以在设置里改成自动安装、每周或每月检查，或者从不检查。&lt;/li&gt;&lt;/ol&gt;</description>
+      <enclosure url="https://github.com/okayzk/Jiyi/releases/download/v0.1.0/Targo.zip" length="5573735" type="application/octet-stream" sparkle:edSignature="G0U7N5XRh2bJRKWYYD96YyY836M5+BQpLuVkUyCpLmaJ2tyGP3fOjQTAtNZeFPeoPesve4wazfFaJhrkwgLkBQ=="></enclosure>
+    </item>
+  </channel>
+</rss><!-- sparkle-signatures:
+edSignature: Rr9lVaVkqXPXWuVpGGuFlYnxZIRe5jirmfGqm9OuRQKPTMsizSpxR+SeerEhqpw3+6IptqT4K1mKpbEVTXNIBA==
+length: 4818
+-->
