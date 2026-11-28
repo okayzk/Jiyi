@@ -194,7 +194,7 @@ API 子页还有可选的 **回退** 开关：某个 provider 失败或不可达
 - 寄译是 **纯本地应用**。无遥测、无埋点、无崩溃上报。
 - 翻译时只有你触发的那段文字会发送给你启用的翻译源（Google / Microsoft / DeepL / 你的 AI 接口）；Apple 系统翻译完全在本机运行，macOS 系统词典查询也完全在本机完成。启用查词时，单词或短语也会发送到有道。浮窗 header 的语言识别和反向翻译判断都在本机完成。
 - 翻译之外的网络请求：每天向 GitHub 读取一次更新信息（可在通用设置里关闭）；按下快捷键修饰键时向已启用的翻译源发一个很小的连接预热请求；有单词/短语查词时向有道发一次词典请求；点击发音按钮时向有道发一次音频请求。
-- 翻译缓存保存在 `~/Library/Caches/io.github.okayzk.Jiyi/translations.json`，词典缓存保存在同目录的 `dictionary.json`，设置保存在 `~/Library/Preferences/io.github.okayzk.Jiyi.plist`，随时可删除。
+- 翻译缓存保存在 `~/Library/Caches/io.github.okayzk.Jiyi/translations.json`，词典缓存保存在同目录的 `dictionary.json`，设置保存在 `~/Library/Preferences/io.github.okayzk.Jiyi.plist`，AI Key 在登录钥匙串，随时可删除。
 - 诊断日志写在 `/tmp/jiyi.log`，里面包含被翻译文本的开头几个字，随时可删。
 
 ---

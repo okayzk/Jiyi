@@ -194,7 +194,7 @@ Inside **AI Translation** subpage:
 - Targo is a **local app**. No telemetry, no analytics, no crash reporters.
 - Translation providers (Google, Microsoft, DeepL, your AI endpoint) and the optional Youdao dictionary receive only the text you trigger a lookup for. Apple system translation runs entirely on-device, and the macOS system dictionary lookup also stays on-device. Language detection for the tooltip header and reverse translation runs on-device.
 - Network activity beyond translations: once a day, a request to GitHub for the update feed (turn it off in General settings), a small connection-warming request to each enabled provider when you press a hotkey's modifier key, a Youdao dictionary request when a word/phrase lookup runs, and a Youdao audio request when you tap a pronunciation button.
-- Cache lives at `~/Library/Caches/io.github.okayzk.Jiyi/translations.json` and `dictionary.json`. Settings live at `~/Library/Preferences/io.github.okayzk.Jiyi.plist`. Delete any of them at any time.
+- Cache lives at `~/Library/Caches/io.github.okayzk.Jiyi/translations.json` and `dictionary.json`. Settings live at `~/Library/Preferences/io.github.okayzk.Jiyi.plist`, the AI key in the login keychain. Delete any of them at any time.
 - A diagnostic log is written to `/tmp/jiyi.log`; it includes the first characters of translated text. Delete it whenever you like.
 
 ---
