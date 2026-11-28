@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import AppKit
 import ApplicationServices
 import Carbon
@@ -20,7 +21,7 @@ final class GlobalHotKeyMonitor {
     private var runLoopSource: CFRunLoopSource?
     private var bindings: [Binding] = []
     /// Called on a bare Esc keyDown (no modifiers); return true to swallow
-    /// it. The tooltip never becomes key — Jiyi stays inactive after ⌥D so
+    /// it. The tooltip never becomes key — Targo stays inactive after ⌥D so
     /// the user's app keeps focus — so this tap is the only place that
     /// sees the keystroke.
     var onEscape: (() -> Bool)?
@@ -76,7 +77,7 @@ final class GlobalHotKeyMonitor {
         // Keyboard Entry", iTerm2, 1Password autofill, password fields…)
         // every session-level event tap stops receiving keyDown events
         // globally, while flagsChanged still come through. This is the
-        // single most common cause of "Jiyi hotkey silently broken" on
+        // single most common cause of "Targo hotkey silently broken" on
         // a machine where Accessibility is granted and the tap is up.
         let secure = IsSecureEventInputEnabled()
         AppLogger.log("CGEventTap started enabled=\(enabled) ax=\(PermissionChecker.isAccessibilityTrusted) secureInput=\(secure)")

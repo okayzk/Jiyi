@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import SwiftUI
 
 /// The AI service's configuration on the Translation pane, folded by
@@ -200,8 +201,8 @@ struct SettingsAISection: View {
 
     private func note(_ prompt: Prompt) -> String {
         switch prompt {
-        case .system: return L.pick("Wrap the answer in <jiyi-result>.", "译文需用 <jiyi-result> 包裹。")
-        case .explanation: return L.pick("Content goes into <jiyi-desc>.", "内容写入 <jiyi-desc>。")
+        case .system: return L.pick("Wrap the answer in <\(Branding.namespace)-result>.", "译文需用 <\(Branding.namespace)-result> 包裹。")
+        case .explanation: return L.pick("Content goes into <\(Branding.namespace)-desc>.", "内容写入 <\(Branding.namespace)-desc>。")
         }
     }
 

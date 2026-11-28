@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Unofficial DeepL adapter using the iOS app's stateless "oneshot"
@@ -145,7 +146,7 @@ struct DeepLProvider: TranslationProvider {
         let body = RequestBody(
             text: lines,
             targetLang: target,
-            // Omit source_lang so DeepL auto-detects. Jiyi already runs its
+            // Omit source_lang so DeepL auto-detects. Targo already runs its
             // own reverse-translation language detection before choosing the
             // effective target.
             sourceLang: nil,
@@ -246,7 +247,7 @@ struct DeepLProvider: TranslationProvider {
         return chunks
     }
 
-    /// Jiyi emits `zh-CN` / `zh-TW` / `en` / `pt`; oneshot expects
+    /// Targo emits `zh-CN` / `zh-TW` / `en` / `pt`; oneshot expects
     /// `zh-Hans` / `zh-Hant` / `en-US` / `pt-BR`. Other targets are
     /// lower-case BCP-47 codes.
     private static func targetCode(for language: String) -> String {

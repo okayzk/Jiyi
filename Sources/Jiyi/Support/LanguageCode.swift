@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Maps user-typed freeform language strings ("简体中文", "English",
@@ -5,7 +6,7 @@ import Foundation
 /// accept. AI providers don't need this — they take the freeform string
 /// directly into the prompt.
 ///
-/// Strategy: try a small built-in table first (covers the languages Jiyi's
+/// Strategy: try a small built-in table first (covers the languages Targo's
 /// UI actually offers as defaults), then fall back to `Locale.identifier`
 /// parsing. Returns `nil` only when the input is empty / unrecognisable, in
 /// which case the caller should fall back to auto-detect.

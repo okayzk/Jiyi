@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import AppKit
 import Combine
 import QuartzCore
@@ -279,7 +280,7 @@ final class FloatingPanelController {
                window.level == .popUpMenu || window.className.localizedCaseInsensitiveContains("menu") {
                 return event
             }
-            self.close(reason: "click in another Jiyi window")
+            self.close(reason: "click in another \(Branding.englishName) window")
             return event
         }
     }

@@ -1,6 +1,7 @@
+<!-- Modified by Targo contributors. -->
 # Release checklist
 
-What no test can see: windows, permissions, real mouse and keyboard, other apps. Run this by hand in the packaged app (`make package`, then open `dist/Jiyi.dmg` and start the app from it) before tagging. Each item says what must happen.
+What no test can see: windows, permissions, real mouse and keyboard, other apps. Run this by hand in the packaged app (`make package`, then open `dist/Targo.dmg` and start the app from it) before tagging. Each item says what must happen.
 
 When a release fixes a bug that is not on this list, add its reproduction here in the same commit, so the next release checks it again.
 
@@ -37,8 +38,8 @@ When a release fixes a bug that is not on this list, add its reproduction here i
 
 ## PopClip
 
-1. Package the extension (`PopClip-plugin/package.sh`), install it, select text and click Jiyi in the PopClip bar: the tooltip opens at the pointer with the translation.
-2. With Jiyi not running, the same click launches it and still translates.
+1. Package the extension (`PopClip-plugin/package.sh`), install it, select text and click Targo in the PopClip bar: the tooltip opens at the pointer with the translation.
+2. With Targo not running, the same click launches it and still translates.
 
 ## Dictionary
 
@@ -59,7 +60,7 @@ When a release fixes a bug that is not on this list, add its reproduction here i
 2. The pin keeps settings above other windows and stops outside clicks from closing them.
 3. Every change is saved at once and survives a restart; Reset restores defaults but keeps the AI URL, key and models.
 4. The API page shows a reachability dot for each provider; the AI page's Test reports the draft configuration.
-5. Launch at login: turn it on, log out and in, and Jiyi is running.
+5. Launch at login: turn it on, log out and in, and Targo is running.
 6. Updates: "Check for updates automatically" and "Check Now" are enabled in the packaged app; Check Now answers (up to date, or the new version) within a few seconds.
 
 ## Languages

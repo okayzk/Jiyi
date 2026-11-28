@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import AppKit
 import Foundation
 
@@ -6,7 +7,7 @@ final class ScreenshotProvider {
     /// Stable diagnostic path — overwritten on every capture so the user can
     /// always `open /tmp/jiyi-last-screenshot.png` to verify what the model
     /// just received.
-    static let lastScreenshotPath = "/tmp/jiyi-last-screenshot.png"
+    static let lastScreenshotPath = "/tmp/\(Branding.namespace)-last-screenshot.png"
 
     func captureInteractiveScreenshot() async throws -> ScreenshotCapture {
         let fileURL = URL(fileURLWithPath: Self.lastScreenshotPath)

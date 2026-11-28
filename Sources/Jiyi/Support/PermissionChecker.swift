@@ -1,9 +1,10 @@
+// Modified by Targo contributors.
 import AppKit
 import ApplicationServices
 import CoreGraphics
 
 /// Centralises every TCC permission probe / request / "open Settings"
-/// jump the rest of the app needs. Jiyi depends on two TCC permissions,
+/// jump the rest of the app needs. Targo depends on two TCC permissions,
 /// each gating a specific feature:
 ///
 ///   1. **Accessibility** — selection translation. The `⌘C` keystroke
@@ -15,7 +16,7 @@ import CoreGraphics
 ///      requires it on macOS 10.15+.
 ///
 /// Note: a third TCC class, Input Monitoring, theoretically gates keyboard
-/// event delivery to CGEventTaps. In practice, on macOS 13–26 Jiyi's
+/// event delivery to CGEventTaps. In practice, on macOS 13–26 Targo's
 /// session-level tap has never been blocked by missing Input Monitoring
 /// in any observed environment — Accessibility alone is enough. We don't
 /// surface Input Monitoring in settings to avoid asking for a perm we
@@ -29,7 +30,7 @@ enum PermissionChecker {
         AXIsProcessTrusted()
     }
 
-    /// Shows the system "Jiyi would like to control this computer using
+    /// Shows the system "Targo would like to control this computer using
     /// accessibility features" dialog with an Open System Settings button.
     static func requestAccessibility() {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary

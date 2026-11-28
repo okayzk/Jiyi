@@ -1,4 +1,5 @@
 #!/bin/bash
+# Modified by Targo contributors.
 # Holds the source tree to its one rule: a feature folder under Sources/Jiyi/ uses only
 # its own code and Sources/Jiyi/Support/; features are joined by App/ through callbacks.
 # The compiler is the judge: Support/ must build on its own, and each feature folder
@@ -20,7 +21,7 @@ support_files() { find "$ROOT/Support" -name '*.swift' | sort; }
 # 编译器的退出状态决定检查结果；诊断只用来说明原因。
 typecheck() {
   local diagnostics
-  if ! diagnostics="$(/usr/bin/xcrun swiftc -typecheck -swift-version 5 -target "$(uname -m)-apple-macos14.0" -F "$SPARKLE" "$@" 2>&1)"; then
+  if ! diagnostics="$(/usr/bin/xcrun swiftc -typecheck -swift-version 5 -target "$(uname -m)-apple-macos15.0" -F "$SPARKLE" "$@" 2>&1)"; then
     printf '%s\n' "$diagnostics" | head -20 || true
     return 1
   fi

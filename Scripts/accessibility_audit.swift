@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 // Reads every window of the built app the way VoiceOver and other assistive apps do,
 // and lists what they could not use: a control without a name, a control or window
 // without a stable identifier, a window with nothing in it, a result without actions.
@@ -16,6 +17,9 @@ guard arguments.count >= 2 else {
     exit(2)
 }
 let bundle = URL(fileURLWithPath: arguments[1])
+guard let alias = Bundle(url: bundle)?.object(forInfoDictionaryKey: "AppNameAlias") as? String else {
+    fatalError("Missing AppNameAlias in the target bundle")
+}
 let executable = bundle.appendingPathComponent("Contents/MacOS/\(bundle.deletingPathExtension().lastPathComponent)")
 guard AXIsProcessTrusted() else {
     print("The terminal needs the Accessibility permission (System Settings → Privacy & Security → Accessibility).")
@@ -190,11 +194,11 @@ let wasRunning = !runningCopies().isEmpty
 runningCopies().forEach { $0.terminate() }
 waitUntil(5) { runningCopies().isEmpty }
 
-let panes = ["general", "appearance", "translation", "dictionary", "shortcuts", "advanced"]
+let panes = ["general", "appearance", "translation", "dictionary", "shortcuts", "advanced", "about"]
 var surfaces = 0
 for pane in panes {
     let scenario = "Settings: \(pane)"
-    let app = launch(environment: ["JIYI_OPEN_SETTINGS": pane])
+    let app = launch(environment: ["\(alias.uppercased())_OPEN_SETTINGS": pane])
     waitUntil(4) { !windows(of: app.processIdentifier).isEmpty }
     Thread.sleep(forTimeInterval: 0.5)
     if auditWindows(of: app.processIdentifier, scenario: scenario) == 0 { problems.append("\(scenario): no window to read") }
@@ -210,7 +214,7 @@ let translations = [
 let app = launch(environment: [:])
 for (scenario, source) in translations {
     let query = source.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
-    openURL("jiyi://translate?text=\(query)")
+    openURL("\(alias.lowercased())://translate?text=\(query)")
     waitUntil(4) { !windows(of: app.processIdentifier).isEmpty }
     // Long enough for the services to answer: rows still loading have fewer controls.
     Thread.sleep(forTimeInterval: 5)

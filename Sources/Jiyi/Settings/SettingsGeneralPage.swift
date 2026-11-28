@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import AppKit
 import ServiceManagement
 import SwiftUI
@@ -24,7 +25,7 @@ struct SettingsGeneralPage: View {
                 SettingsRowDivider()
                 SettingsToggleRow(
                     title: L.pick("Hide Menu Bar Icon", "隐藏菜单栏图标"),
-                    subtitle: L.pick("Open the app again to bring up settings.", "再次打开 Jiyi 可调出设置。"),
+                    subtitle: L.pick("Open the app again to bring up settings.", "再次打开此应用可调出设置。"),
                     id: "settings.general.hideMenuBarIcon",
                     isOn: $draft.hideMenuBarIcon,
                     onChange: save

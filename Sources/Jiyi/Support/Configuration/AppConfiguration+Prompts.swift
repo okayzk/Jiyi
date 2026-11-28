@@ -1,9 +1,10 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// The prompts a fresh configuration starts with; Settings edits copies.
 extension AppConfiguration {
     static let defaultSystemPrompt = """
-You are Jiyi, a translator. Translate the user's input into the target language.
+You are \(Branding.englishName), a translator. Translate the user's input into the target language.
 
 Translation rules:
 - Produce natural, accurate, idiomatic text in the target language; avoid over-paraphrasing.

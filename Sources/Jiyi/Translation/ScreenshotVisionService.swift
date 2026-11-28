@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// AI vision call for screenshot translation (Vision OCR OFF path).
@@ -60,15 +61,15 @@ struct ScreenshotVisionService {
         - 截图里完全没有文字时返回空字符串。
 
         输出协议：
-        <jiyi-result>
-          <jiyi-item>{最终结果，混排翻译后的文字和保留的原文}</jiyi-item>
-        </jiyi-result>
+        <\(Branding.namespace)-result>
+          <\(Branding.namespace)-item>{最终结果，混排翻译后的文字和保留的原文}</\(Branding.namespace)-item>
+        </\(Branding.namespace)-result>
 
         其他内容（描述、寒暄、解释处理过程）一律不要输出，标签外不能有任何文字。
         """
     }
 
     private func screenshotUserPrompt() -> String {
-        "请识别截图中的文字并按 <jiyi-result> 标签格式输出翻译。"
+        "请识别截图中的文字并按 <\(Branding.namespace)-result> 标签格式输出翻译。"
     }
 }

@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 enum TranslationOutputParser {
@@ -6,17 +7,17 @@ enum TranslationOutputParser {
     /// after the opening `<jiyi-result>`" as the in-progress result so the user
     /// sees text appearing token by token.
     static func parse(_ raw: String) -> TranslationOutput {
-        let phonetic = extractClosedTag("jiyi-phonetic", from: raw)
-        let description = extractClosedTag("jiyi-desc", from: raw)
+        let phonetic = extractClosedTag("\(Branding.namespace)-phonetic", from: raw)
+        let description = extractClosedTag("\(Branding.namespace)-desc", from: raw)
         // `<jiyi-translatable>` is optional. We only recognise the literal
         // string `false` (case-insensitive). Anything else — absent, `true`,
         // empty, weird — is treated as translatable. Prompt teaches the
         // model to emit exactly `false` so we stay strict on input.
-        let translatableTag = (extractClosedTag("jiyi-translatable", from: raw) ?? "")
+        let translatableTag = (extractClosedTag("\(Branding.namespace)-translatable", from: raw) ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
         let untranslatable = translatableTag == "false"
-        if let closed = extractClosedTag("jiyi-result", from: raw) {
+        if let closed = extractClosedTag("\(Branding.namespace)-result", from: raw) {
             let items = extractItems(in: closed)
             return TranslationOutput(
                 result: items.joined(separator: "\n"),
@@ -26,7 +27,7 @@ enum TranslationOutputParser {
                 untranslatable: untranslatable
             )
         }
-        if let partial = extractAfterOpenTag("jiyi-result", in: raw) {
+        if let partial = extractAfterOpenTag("\(Branding.namespace)-result", in: raw) {
             let items = extractItems(in: partial)
             return TranslationOutput(
                 result: items.joined(separator: "\n"),
@@ -42,7 +43,7 @@ enum TranslationOutputParser {
         // ("<jiyi-res", or `<jiyi-translatable>` arriving first) is not text
         // yet: showing it flashed raw markup before every AI result.
         var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.hasPrefix("<jiyi") || "<jiyi-result>".hasPrefix(trimmed) {
+        if trimmed.hasPrefix("<\(Branding.namespace)") || "<\(Branding.namespace)-result>".hasPrefix(trimmed) {
             trimmed = ""
         }
         return TranslationOutput(
@@ -63,10 +64,10 @@ enum TranslationOutputParser {
         var items: [String] = []
         var sawAnyTag = false
         var cursor = body.startIndex
-        while let openRange = body.range(of: "<jiyi-item>", range: cursor..<body.endIndex) {
+        while let openRange = body.range(of: "<\(Branding.namespace)-item>", range: cursor..<body.endIndex) {
             sawAnyTag = true
             let after = openRange.upperBound
-            if let closeRange = body.range(of: "</jiyi-item>", range: after..<body.endIndex) {
+            if let closeRange = body.range(of: "</\(Branding.namespace)-item>", range: after..<body.endIndex) {
                 let inner = body[after..<closeRange.lowerBound]
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 if !inner.isEmpty {

@@ -1,9 +1,10 @@
+// Modified by Targo contributors.
 import Foundation
 
 enum AppLogger {
-    private static let logURL = URL(fileURLWithPath: "/tmp/jiyi.log")
-    private static let rotatedURL = URL(fileURLWithPath: "/tmp/jiyi.old.log")
-    private static let queue = DispatchQueue(label: "io.github.okayzk.Jiyi.logger")
+    private static let logURL = URL(fileURLWithPath: "/tmp/\(Branding.namespace).log")
+    private static let rotatedURL = URL(fileURLWithPath: "/tmp/\(Branding.namespace).old.log")
+    private static let queue = DispatchQueue(label: "\(Branding.bundleIdentifier).logger")
     /// Roll the log file once it crosses ~1 MB; the previous tail moves to
     /// `jiyi.old.log` so a recent session is still retrievable.
     private static let maxBytes: UInt64 = 1_000_000

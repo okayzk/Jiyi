@@ -1,16 +1,17 @@
+<!-- Modified by Targo contributors. -->
 <div align="center">
 
 <img src="docs/icon.png" alt="寄译" width="128" height="128" />
 
-# 寄译 Jiyi
+# 寄译 Targo
 
 **macOS 菜单栏轻量翻译工具**
 
 名字出自《礼记·王制》：“五方之民，言语不通……东方曰寄，南方曰象，西方曰狄鞮，北方曰译。”
 
-[![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)](#要求)
+[![macOS 15+](https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white)](#要求)
 [![Version](https://img.shields.io/badge/version-v0.1.0-blue)](https://github.com/okayzk/Jiyi/releases/latest)
-[![License](https://img.shields.io/badge/license-Apache--2.0-orange)](./LICENSE)
+[![License](https://img.shields.io/badge/license-MIT%20%2B%20Apache--2.0-orange)](./LICENSE)
 
 按下快捷键，立刻得到翻译。内置 Google + Microsoft + DeepL 接口**开箱即用**；配置自己的 AI 模型后还能解锁词典级释义、IPA 音标和智能解释。
 
@@ -43,32 +44,32 @@
 
 ### 下载最新版本
 
-1. 在 [Releases 页面](https://github.com/okayzk/Jiyi/releases) 下载最新的 `Jiyi.dmg`
+1. 在 [Releases 页面](https://github.com/okayzk/Jiyi/releases) 下载最新的 `Targo.dmg`
 2. 打开 DMG，把 **寄译** 拖到 `应用程序` 文件夹
-3. 启动寄译 — 菜单栏右上角会出现 **寄译** 字样
-4. 首次启动时寄译会请求 **辅助功能** 权限——没有它全局快捷键无法工作。点 **打开系统设置**，在 隐私与安全性 → 辅助功能 里打开寄译。错过了对话框？点菜单栏的寄译字样，用权限行右侧的齿轮按钮
+3. 启动寄译 — 菜单栏右上角会出现飞雁图标
+4. 首次启动时寄译会请求 **辅助功能** 权限——没有它全局快捷键无法工作。点 **打开系统设置**，在 隐私与安全性 → 辅助功能 里打开寄译。错过了对话框？点菜单栏的飞雁图标，用权限行右侧的齿轮按钮
 5. 可选：在通用设置里打开 **登录时自动启动**
 
-> **提示**：寄译用的是开发者自己的证书签名，不是 Apple 开发者 ID，所以 macOS 会拦下第一次启动。看到警告后，到「系统设置 → 隐私与安全性」点 **仍要打开**，或者运行 `xattr -d com.apple.quarantine /Applications/Jiyi.app`。每个版本都用同一张证书签名，更新后辅助功能权限会保留。
+> **提示**：寄译用的是开发者自己的证书签名，不是 Apple 开发者 ID，所以 macOS 会拦下第一次启动。看到警告后，到「系统设置 → 隐私与安全性」点 **仍要打开**，或者运行 `xattr -d com.apple.quarantine /Applications/Targo.app`。每个版本都用同一张证书签名，更新后辅助功能权限会保留。
 
 ### 从源码构建
 
-需要 **macOS 14+** 和 **Swift 5.9+**（Xcode 15 或 Command Line Tools）。
+需要 **macOS 15+** 和 **macOS 15 或更高版本的 SDK**（Xcode 16 或对应的 Command Line Tools）。使用 Xcode 26 或更高版本构建，可在 macOS 26+ 使用原生液态玻璃。
 
 ```bash
 git clone https://github.com/okayzk/Jiyi.git
 cd Jiyi
 
 # 快速调试运行
-swift run Jiyi
+swift run Targo
 
 # 打包本机用的 .app（带图标 / Info.plist / Sparkle / 代码签名）
 make build
-open build/Jiyi.app
+open build/Targo.app
 
 # 打包发布用的通用 .app、DMG 和 zip，输出到 dist/
 make package
-open dist/Jiyi.dmg
+open dist/Targo.dmg
 ```
 
 ---
@@ -107,7 +108,7 @@ header 显示检测到的源语言和目标语言（例如 `英语 → 简体中
 仓库在 [`PopClip-plugin/`](PopClip-plugin/) 里附带了一个 [PopClip](https://www.popclip.app/) 扩展：选中文本后点 PopClip 栏里的 **寄译**，翻译浮窗会在鼠标位置打开。
 
 1. 先安装打包好的寄译 `.app`（`jiyi://` URL scheme 声明在 app bundle 里，`swift run` 不会注册）。
-2. 双击 `PopClip-plugin/Jiyi.popclipext`，按 PopClip 提示安装。本地未签名构建如果被 PopClip 拦截，先执行 `defaults write com.pilotmoon.popclip LoadUnsignedExtensions -bool YES`。
+2. 双击 `PopClip-plugin/Targo.popclipext`，按 PopClip 提示安装。本地未签名构建如果被 PopClip 拦截，先执行 `defaults write com.pilotmoon.popclip LoadUnsignedExtensions -bool YES`。
 3. 确认寄译里至少启用了一个翻译 provider。
 
 扩展只负责打开 `jiyi://translate?text=<选中文本>`；寄译复用原有的划词翻译流程（多 provider、缓存、反向翻译）。打包和图标重新生成见 [`PopClip-plugin/README.md`](PopClip-plugin/README.md)。
@@ -118,7 +119,7 @@ header 显示检测到的源语言和目标语言（例如 `英语 → 简体中
 
 ### 翻译方式设置
 
-点击菜单栏的 **寄译** 字样打开设置面板。
+点菜单栏的飞雁图标，选择「设置…」。
 
 通用页放目标语言 / 第二目标语言、登录自启动、快捷键、截图 OCR 和缓存选项，以及三个翻译方式开关：
 
@@ -185,7 +186,7 @@ API 子页还有可选的 **回退** 开关：某个 provider 失败或不可达
 
 ## 系统要求
 
-- macOS **14.0**（Sonoma）及以上
+- macOS **15.0**（Sequoia）及以上
 - Apple 本地翻译源需要 **macOS 26**，并在系统设置 › 通用 › 语言与地区 › 翻译语言 中下载对应语言包
 - Apple 芯片或 Intel 芯片
 - 本地缓存占用几 MB 磁盘
@@ -205,7 +206,7 @@ API 子页还有可选的 **回退** 开关：某个 provider 失败或不可达
 
 ## 排障
 
-- **快捷键没反应** — 辅助功能未授权（点菜单栏的寄译字样，权限行会是橙点），或者别的 App 开了 macOS 安全键盘输入（1Password 自动填充、Terminal 的 Secure Keyboard Entry、密码输入框获得焦点）；这种情况下设置面板会显示警告。
+- **快捷键没反应** — 辅助功能未授权（点菜单栏的飞雁图标，权限行会是橙点），或者别的 App 开了 macOS 安全键盘输入（1Password 自动填充、Terminal 的 Secure Keyboard Entry、密码输入框获得焦点）；这种情况下设置面板会显示警告。
 - **截图翻译没结果** — 先看屏幕录制权限，再打开 `/tmp/jiyi-last-screenshot.png` 看实际截到了什么。
 - **报 bug** — 附上 `/tmp/jiyi.log`（超过 ~1 MB 会轮转到 `/tmp/jiyi.old.log`）。
 - **脚本化配置 AI** — 这些环境变量会在单次运行中覆盖保存的设置：`JIYI_AI_BASE_URL`、`JIYI_API_KEY`、`JIYI_TEXT_MODEL`、`JIYI_SCREENSHOT_MODEL`、`JIYI_TARGET_LANGUAGE`。
@@ -214,7 +215,7 @@ API 子页还有可选的 **回退** 开关：某个 provider 失败或不可达
 
 ## License
 
-Apache 2.0 — 详见 [LICENSE](./LICENSE)。本仓库是 [atst](https://github.com/itaober/atst)（作者 [@itaober](https://github.com/itaober)）的二次开发；版权归属和修改清单见 [NOTICE](./NOTICE)。
+okayzk 的原创和修改采用 [MIT 许可证](./LICENSE)。继承自 itaober 的 [atst](https://github.com/itaober/atst) 的代码保留 [Apache 2.0 许可证](./LICENSE-APACHE)。版权声明见 [NOTICE](./NOTICE)。
 
 ## 致谢
 

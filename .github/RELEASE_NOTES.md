@@ -1,8 +1,9 @@
 # v0.1.0 Ji
+<!-- Modified by Targo contributors. -->
 
 <div align="center">
-  <img src="https://raw.githubusercontent.com/okayzk/Jiyi/main/docs/icon.png" alt="Jiyi" width="120" height="120" />
-  <h1 style="margin: 12px 0 6px;">Jiyi v0.1.0</h1>
+  <img src="https://raw.githubusercontent.com/okayzk/Jiyi/main/docs/icon.png" alt="Targo" width="120" height="120" />
+  <h1 style="margin: 12px 0 6px;">Targo v0.1.0</h1>
   <p><em>A tiny menu-bar translator for macOS.</em></p>
 </div>
 
@@ -15,8 +16,8 @@
 6. **Dictionary Card**: English words and short phrases get UK and US pronunciation, grouped senses and bilingual examples, with macOS's own dictionary as the offline fallback.
 7. **Both Directions**: Text already in your target language is translated into your second language instead.
 8. **Pinned Notes**: Pin a translation as a floating note that keeps all its controls, and unpin it back into the tooltip.
-9. **PopClip**: The bundled extension adds a Jiyi button to PopClip that translates the selection.
-10. **Updates Itself**: Jiyi checks for a new version once a day and installs it with one click, and the check can be turned off in Settings.
+9. **PopClip**: The bundled extension adds a Targo button to PopClip that translates the selection.
+10. **Updates Itself**: Targo checks for a new version once a day and installs it with one click, and the check can be turned off in Settings.
 
 ### 更新日志
 1. **一个快捷键，哪里都能用**：在任何应用里选中文字按 ⌥D，译文就出现在旁边，你正在用的应用不会失去焦点。

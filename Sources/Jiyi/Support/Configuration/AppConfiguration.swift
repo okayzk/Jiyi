@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 struct AppConfiguration: Codable, Equatable {
@@ -99,7 +100,7 @@ struct AppConfiguration: Codable, Equatable {
     /// one "N more results" line. The fold itself is always available.
     var foldsOtherResults: Bool
 
-    static let storageKey = "jiyi.configuration.v1"
+    static let storageKey = "\(Branding.namespace).configuration.v1"
 
     init(
         aiEnabled: Bool = false,

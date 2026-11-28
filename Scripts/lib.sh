@@ -1,9 +1,13 @@
 #!/bin/bash
+# Modified by Targo contributors.
 # Written by release-kit; adapt it to this project freely.
 # Shared by the build, packaging and release scripts. Run from the repository root.
 
 # The one place the app is named, and its release settings.
 . ./app.env
+# Preserve the case of the released signing/preferences identity; URL schemes use lowercase.
+BUNDLE_ID="$BUNDLE_ID_PREFIX.$NAME_ZH_ALIAS"
+URL_SCHEME="$(printf %s "$NAME_ZH_ALIAS" | LC_ALL=C tr A-Z a-z)"
 
 TAG="$TAG_PREFIX$VERSION"
 

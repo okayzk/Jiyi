@@ -1,16 +1,17 @@
+<!-- Modified by Targo contributors. -->
 <div align="center">
 
-<img src="docs/icon.png" alt="Jiyi" width="128" height="128" />
+<img src="docs/icon.png" alt="Targo" width="128" height="128" />
 
-# Jiyi
+# Targo
 
 **A tiny menu-bar translator for macOS**
 
-Named after *ji* and *yi*, the interpreters of the east and of the north in the *Book of Rites*.
+Targo is inspired by targumannu, the ancient Akkadian word for interpreter, and can also be read as Target + Go, symbolising effortless communication across languages.
 
-[![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)](#requirements)
+[![macOS 15+](https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white)](#requirements)
 [![Version](https://img.shields.io/badge/version-v0.1.0-blue)](https://github.com/okayzk/Jiyi/releases/latest)
-[![License](https://img.shields.io/badge/license-Apache--2.0-orange)](./LICENSE)
+[![License](https://img.shields.io/badge/license-MIT%20%2B%20Apache--2.0-orange)](./LICENSE)
 
 Hit a hotkey, get a translation. Works **out of the box** with built-in Google + Microsoft + DeepL adapters, and unlocks AI-grade dictionary / explanation when you bring your own model.
 
@@ -43,32 +44,32 @@ Hit a hotkey, get a translation. Works **out of the box** with built-in Google +
 
 ### Download the latest release
 
-1. Grab the latest `Jiyi.dmg` from the [Releases page](https://github.com/okayzk/Jiyi/releases)
-2. Open the DMG and drag **Jiyi** into your `Applications` folder
-3. Launch Jiyi — a small **`Jiyi`** label appears in your menu bar (top-right of the screen)
-4. On first launch Jiyi asks for **Accessibility** permission. The global hotkeys can't work without it, so click **Open System Settings** and switch Jiyi on under Privacy & Security → Accessibility. Skipped the dialog? Click the menu bar label and use the gear next to the permission row
+1. Grab the latest `Targo.dmg` from the [Releases page](https://github.com/okayzk/Jiyi/releases)
+2. Open the DMG and drag **Targo** into your `Applications` folder
+3. Launch Targo — a flying goose appears in your menu bar (top-right of the screen)
+4. On first launch Targo asks for **Accessibility** permission. The global hotkeys can't work without it, so click **Open System Settings** and switch Targo on under Privacy & Security → Accessibility. Skipped the dialog? Click the menu bar icon and use the gear next to the permission row
 5. Optional: turn on **Launch at login** in the General settings
 
-> **Heads up**: Jiyi is signed with its developer's own certificate, not an Apple Developer ID, so macOS blocks the first launch. After the warning, click **Open Anyway** in System Settings → Privacy & Security, or run `xattr -d com.apple.quarantine /Applications/Jiyi.app`. Every release is signed with the same certificate, so updates keep the Accessibility permission.
+> **Heads up**: Targo is signed with its developer's own certificate, not an Apple Developer ID, so macOS blocks the first launch. After the warning, click **Open Anyway** in System Settings → Privacy & Security, or run `xattr -d com.apple.quarantine /Applications/Targo.app`. Every release is signed with the same certificate, so updates keep the Accessibility permission.
 
 ### Build from source
 
-Requires **macOS 14+** and **Swift 5.9+** (Xcode 15 / Command Line Tools).
+Requires **macOS 15+** and the **macOS 15 SDK or newer** (Xcode 16 or its Command Line Tools). Build with Xcode 26 or newer for native Liquid Glass on macOS 26+.
 
 ```bash
 git clone https://github.com/okayzk/Jiyi.git
 cd Jiyi
 
 # Quick dev build
-swift run Jiyi
+swift run Targo
 
 # Build the .app for this Mac (icon, Info.plist, Sparkle, codesign)
 make build
-open build/Jiyi.app
+open build/Targo.app
 
 # Build what a release ships: universal .app, DMG and zip in dist/
 make package
-open dist/Jiyi.dmg
+open dist/Targo.dmg
 ```
 
 ---
@@ -100,25 +101,25 @@ If a provider fails three times in a row (blocked network, dead endpoint) its ro
 
 ### Dictionary card
 
-For a single English word or a short fixed phrase (up to 4 words), a dictionary card appears above the API rows. It shows UK/US IPA with a play button, senses grouped by part of speech, bilingual examples, common phrases and related words. Youdao's keyless web dictionary is the primary source; if it fails, Jiyi falls back to macOS's built-in 牛津英汉汉英词典 (single words only). By default, a dictionary hit replaces the API/AI rows for that lookup; turn off **Skip translation when a definition exists** in Dictionary settings to show them together. Tap the speaker next to the UK/US IPA to play the pronunciation — Youdao's audio when available, otherwise a system `en-GB` / `en-US` voice.
+For a single English word or a short fixed phrase (up to 4 words), a dictionary card appears above the API rows. It shows UK/US IPA with a play button, senses grouped by part of speech, bilingual examples, common phrases and related words. Youdao's keyless web dictionary is the primary source; if it fails, Targo falls back to macOS's built-in 牛津英汉汉英词典 (single words only). By default, a dictionary hit replaces the API/AI rows for that lookup; turn off **Skip translation when a definition exists** in Dictionary settings to show them together. Tap the speaker next to the UK/US IPA to play the pronunciation — Youdao's audio when available, otherwise a system `en-GB` / `en-US` voice.
 
 ### PopClip extension
 
-The repo ships a [PopClip](https://www.popclip.app/) extension in [`PopClip-plugin/`](PopClip-plugin/): select text, click **Jiyi** in the PopClip bar, and the translation tooltip opens at the pointer.
+The repo ships a [PopClip](https://www.popclip.app/) extension in [`PopClip-plugin/`](PopClip-plugin/): select text, click **Targo** in the PopClip bar, and the translation tooltip opens at the pointer.
 
-1. Install the bundled Jiyi `.app` (the `jiyi://` URL scheme is declared in the app bundle, so `swift run` does not register it).
-2. Double-click `PopClip-plugin/Jiyi.popclipext` and confirm the install. For an unsigned local build, run `defaults write com.pilotmoon.popclip LoadUnsignedExtensions -bool YES` first if PopClip refuses it.
-3. Make sure at least one translation provider is enabled in Jiyi.
+1. Install the bundled Targo `.app` (the `jiyi://` URL scheme is declared in the app bundle, so `swift run` does not register it).
+2. Double-click `PopClip-plugin/Targo.popclipext` and confirm the install. For an unsigned local build, run `defaults write com.pilotmoon.popclip LoadUnsignedExtensions -bool YES` first if PopClip refuses it.
+3. Make sure at least one translation provider is enabled in Targo.
 
-The extension only opens `jiyi://translate?text=<selection>`; Jiyi reuses the same selection-translation pipeline (providers, cache, reverse translation). See [`PopClip-plugin/README.md`](PopClip-plugin/README.md) for packaging and icon regeneration.
+The extension only opens `jiyi://translate?text=<selection>`; Targo reuses the same selection-translation pipeline (providers, cache, reverse translation). See [`PopClip-plugin/README.md`](PopClip-plugin/README.md) for packaging and icon regeneration.
 
 ### Reverse translation
 
-If the text you select is already in your target language, Jiyi translates it into your **secondary language** instead — so a Chinese target still gives you English for Chinese selections. Both languages are set in General settings.
+If the text you select is already in your target language, Targo translates it into your **secondary language** instead — so a Chinese target still gives you English for Chinese selections. Both languages are set in General settings.
 
 ### Translator settings
 
-Click the **`Jiyi`** label in your menu bar to open the settings panel.
+Click the goose in the menu bar and choose **Settings…**.
 
 The General page holds the target and secondary languages, launch-at-login, hotkeys, screenshot OCR and cache options, plus three translator toggles:
 
@@ -185,7 +186,7 @@ Add or remove recognition languages from the chip row below. Default: Simplified
 
 ## Requirements
 
-- macOS **14.0** (Sonoma) or later
+- macOS **15.0** (Sequoia) or later
 - Apple's on-device translation source requires **macOS 26** plus the matching language pack (System Settings › General › Language & Region › Translation Languages)
 - Apple silicon or Intel
 - A handful of MB of disk for the local cache
@@ -195,7 +196,7 @@ Add or remove recognition languages from the chip row below. Default: Simplified
 
 ## Privacy
 
-- Jiyi is a **local app**. No telemetry, no analytics, no crash reporters.
+- Targo is a **local app**. No telemetry, no analytics, no crash reporters.
 - Translation providers (Google, Microsoft, DeepL, your AI endpoint) and the optional Youdao dictionary receive only the text you trigger a lookup for. Apple system translation runs entirely on-device, and the macOS system dictionary lookup also stays on-device. Language detection for the tooltip header and reverse translation runs on-device.
 - Network activity beyond translations: once a day, a request to GitHub for the update feed (turn it off in General settings), a small connection-warming request to each enabled provider when you press a hotkey's modifier key, a Youdao dictionary request when a word/phrase lookup runs, and a Youdao audio request when you tap a pronunciation button.
 - Cache lives at `~/Library/Caches/io.github.okayzk.Jiyi/translations.json` and `dictionary.json`. Settings live at `~/Library/Preferences/io.github.okayzk.Jiyi.plist`. Delete any of them at any time.
@@ -205,7 +206,7 @@ Add or remove recognition languages from the chip row below. Default: Simplified
 
 ## Troubleshooting
 
-- **Hotkeys do nothing** — Accessibility isn't granted (menu bar label → Permissions shows an orange dot), or another app has turned on macOS Secure Keyboard Entry (1Password autofill, Terminal with that option on, a focused password field); settings shows a warning while that's the case.
+- **Hotkeys do nothing** — Accessibility isn't granted (menu bar icon → Permissions shows an orange dot), or another app has turned on macOS Secure Keyboard Entry (1Password autofill, Terminal with that option on, a focused password field); settings shows a warning while that's the case.
 - **Screenshot translation produces nothing** — check Screen Recording permission, then open `/tmp/jiyi-last-screenshot.png` to see what was captured.
 - **Reporting a bug** — attach `/tmp/jiyi.log` (rotates at ~1 MB to `/tmp/jiyi.old.log`).
 - **Scripting the AI config** — these environment variables override the saved settings for one run: `JIYI_AI_BASE_URL`, `JIYI_API_KEY`, `JIYI_TEXT_MODEL`, `JIYI_SCREENSHOT_MODEL`, `JIYI_TARGET_LANGUAGE`.
@@ -214,7 +215,7 @@ Add or remove recognition languages from the chip row below. Default: Simplified
 
 ## License
 
-Apache 2.0 — see [LICENSE](./LICENSE) for details. This repository is a derivative work of [atst](https://github.com/itaober/atst) by [@itaober](https://github.com/itaober); copyright attribution and the list of modifications are in [NOTICE](./NOTICE).
+Original work and modifications by okayzk are licensed under [MIT](./LICENSE). Code inherited from [atst](https://github.com/itaober/atst) by itaober remains under [Apache 2.0](./LICENSE-APACHE). See [NOTICE](./NOTICE) for attribution.
 
 ## Acknowledgments
 

@@ -1,4 +1,5 @@
 #!/bin/bash
+# Modified by Targo contributors.
 # Builds the app bundle.
 #
 #   Scripts/build.sh                 development build for this Mac -> build/<NAME>.app
@@ -31,7 +32,12 @@ APP="$PWD/$OUT_DIR/$NAME.app"
 CONTENTS="$APP/Contents"
 
 # 1. Compile. The rpath lets the executable find Sparkle in Contents/Frameworks.
-SWIFT_FLAGS=(-c release -Xlinker -rpath -Xlinker @executable_path/../Frameworks)
+# Keep the deployment floor separate from the SDK: AppKit uses the linked SDK
+# to decide whether to offer modern window chrome on the running system.
+MIN_MACOS=15.0
+SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version)"
+SWIFT_FLAGS=(--manifest-cache none -c release -Xlinker -rpath -Xlinker @executable_path/../Frameworks
+  -Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_MACOS" -Xlinker "$SDK_VERSION")
 case "$ARCH" in
   native) ;;
   universal) SWIFT_FLAGS+=(--arch arm64 --arch x86_64) ;;
@@ -46,33 +52,30 @@ version_of() { /usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$1
 [ "$(version_of "$SPARKLE_LINKED")" = "$(version_of "$SPARKLE_TOOLS/Sparkle.framework")" ] \
   || die "Package.swift links Sparkle $(version_of "$SPARKLE_LINKED") but Scripts/sparkle.sh pins $(version_of "$SPARKLE_TOOLS/Sparkle.framework"): make them equal"
 
-# 2. Icons, drawn by Scripts/generate-icons.swift. pngquant (optional) shrinks the
-#    PNGs inside AppIcon.icns with no visible difference at icon sizes.
-swift Scripts/generate-icons.swift
-if command -v pngquant >/dev/null 2>&1; then
-  for png in Resources/AppIcon.iconset/*.png; do
-    pngquant --quality=80-95 --speed 1 --skip-if-larger --force --output "$png" "$png" || true
-  done
-  iconutil -c icns Resources/AppIcon.iconset -o Resources/AppIcon.icns
-else
-  echo "pngquant not found: the icon is left uncompressed (brew install pngquant)"
-fi
-
-# 3. The bundle.
+# 2. The bundle.
 rm -rf "$APP"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources" "$CONTENTS/Frameworks"
 /usr/bin/ditto "$PRODUCTS/$NAME" "$CONTENTS/MacOS/$NAME"
-cp Resources/AppIcon.icns "$CONTENTS/Resources/AppIcon.icns"
+# Xcode 27 exports both the layered catalog and its legacy .icns. Older
+# toolchains (including standalone Command Line Tools) get the default artwork.
+ICON_NAME="$(basename "$APP_ICON" .icon)"
+if xcrun --find actool >/dev/null 2>&1 && [ "$(xcodebuild -version | awk '/^Xcode / {print int($2)}')" -ge 27 ]; then
+  xcrun actool --compile "$CONTENTS/Resources" --app-icon "$ICON_NAME" --platform macosx \
+    --minimum-deployment-target "$MIN_MACOS" --target-device mac \
+    --output-partial-info-plist "$PWD/$OUT_DIR/icon-info.plist" "$APP_ICON"
+else
+  swift Scripts/generate-icons.swift "$CONTENTS/Resources/$ICON_NAME.icns" "$ICON_PREVIEW"
+fi
 # Apache-2.0 §4(a) and §4(d): a distributed binary carries the license and the NOTICE.
-cp LICENSE NOTICE "$CONTENTS/Resources/"
+cp LICENSE LICENSE-APACHE NOTICE "$CONTENTS/Resources/"
 # Sparkle's MIT license travels with the framework it covers.
 cp .build/checkouts/Sparkle/LICENSE "$CONTENTS/Resources/Sparkle-LICENSE"
-# The name Finder, Spotlight and System Settings show: Jiyi in English, 寄译 in Chinese,
+# The name Finder, Spotlight and System Settings show: Targo in English, 寄译 in Chinese,
 # the same as Branding.appName inside the app.
 mkdir -p "$CONTENTS/Resources/en.lproj" "$CONTENTS/Resources/zh-Hans.lproj"
 printf '"CFBundleDisplayName" = "%s";\n"CFBundleName" = "%s";\n' "$NAME" "$NAME" \
   > "$CONTENTS/Resources/en.lproj/InfoPlist.strings"
-printf '"CFBundleDisplayName" = "寄译";\n"CFBundleName" = "寄译";\n' \
+printf '"CFBundleDisplayName" = "%s";\n"CFBundleName" = "%s";\n' "$NAME_ZH" "$NAME_ZH" \
   > "$CONTENTS/Resources/zh-Hans.lproj/InfoPlist.strings"
 
 PLIST="$CONTENTS/Info.plist"
@@ -94,7 +97,7 @@ cat > "$PLIST" <<PLIST
   <key>LSHasLocalizedDisplayName</key>
   <true/>
   <key>CFBundleIconFile</key>
-  <string>AppIcon</string>
+  <string>$ICON_NAME</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleURLTypes</key>
@@ -104,7 +107,7 @@ cat > "$PLIST" <<PLIST
       <string>$BUNDLE_ID.url</string>
       <key>CFBundleURLSchemes</key>
       <array>
-        <string>jiyi</string>
+        <string>$URL_SCHEME</string>
       </array>
     </dict>
   </array>
@@ -113,7 +116,7 @@ cat > "$PLIST" <<PLIST
   <key>CFBundleVersion</key>
   <string>$BUILD</string>
   <key>LSMinimumSystemVersion</key>
-  <string>14.0</string>
+  <string>$MIN_MACOS</string>
   <key>LSUIElement</key>
   <true/>
   <key>NSHumanReadableCopyright</key>
@@ -121,6 +124,22 @@ cat > "$PLIST" <<PLIST
 </dict>
 </plist>
 PLIST
+
+/usr/bin/plutil -insert AppChineseName -string "$NAME_ZH" "$PLIST"
+/usr/bin/plutil -insert AppNameAlias -string "$NAME_ZH_ALIAS" "$PLIST"
+# Spotlight indexes all three spellings regardless of the current Finder language.
+/usr/bin/plutil -insert CFBundleAlternateNames -array "$PLIST"
+/usr/bin/plutil -insert CFBundleAlternateNames.0 -string "$NAME_ZH" "$PLIST"
+/usr/bin/plutil -insert CFBundleAlternateNames.1 -string "$NAME_ZH_ALIAS" "$PLIST"
+/usr/bin/plutil -insert CFBundleAlternateNames.2 -string "$NAME" "$PLIST"
+/usr/bin/plutil -insert MDItemKeywords -string "$NAME_ZH, $NAME_ZH_ALIAS, $NAME" "$PLIST"
+/usr/bin/plutil -insert AppContactEmail -string "$CONTACT_EMAIL" "$PLIST"
+/usr/bin/plutil -insert AppRepositoryURL -string "https://github.com/$REPOSITORY" "$PLIST"
+/usr/bin/plutil -insert AppTaglineEnglish -string "$TAGLINE_EN" "$PLIST"
+/usr/bin/plutil -insert AppTaglineChinese -string "$TAGLINE_ZH" "$PLIST"
+if [ -f "$CONTENTS/Resources/Assets.car" ]; then
+  /usr/bin/plutil -insert CFBundleIconName -string "$ICON_NAME" "$PLIST"
+fi
 
 # Updates (Sources/Jiyi/Support/Updater.swift): Sparkle reads the signed appcast on the
 # repository's appcast branch, written by Scripts/release.sh. A build without the public key cannot verify any update; the

@@ -1,52 +1,44 @@
-import Foundation
+// Modified by Targo contributors.
+import AppKit
 
-/// Single source of truth for the app's brand strings. Lets us swap
-/// the visible name in one place if we ever rename, and keeps the
-/// dozens of stringly-typed references in code consistent.
+/// Packaged apps read the public fields that build.sh copied from app.env.
+/// Plain `swift run` has no app bundle, so it reads the same file in the checkout.
 enum Branding {
-    /// The name users see: "Jiyi" in English, 寄译 in Chinese, following
-    /// the UI language like every other string (the bundle's display name
-    /// does the same through InfoPlist.strings, written by Scripts/build.sh).
-    static var appName: String { L.pick("Jiyi", "寄译") }
-    static let bundleIdentifier = "io.github.okayzk.Jiyi"
+    private static let development: [String: String] = {
+        guard Bundle.main.bundleURL.pathExtension != "app" else { return [:] }
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        guard let text = try? String(contentsOf: root.appendingPathComponent("app.env"), encoding: .utf8) else { return [:] }
+        var fields: [String: String] = [:]
+        for line in text.split(separator: "\n") where !line.hasPrefix("#") {
+            let pair = line.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            if pair.count == 2, pair[1].first == "\"", pair[1].last == "\"" {
+                fields[String(pair[0])] = String(pair[1].dropFirst().dropLast())
+            }
+        }
+        return fields
+    }()
 
-    /// GitHub repo path used for the update-check API call and as a
-    /// destination for the "open release page" deep link.
-    static let githubRepoPath = "okayzk/Jiyi"
+    private static func value(_ plistKey: String, _ envKey: String) -> String? {
+        Bundle.main.infoDictionary?[plistKey] as? String ?? development[envKey]
+    }
 
-    /// Human-readable version string for display in the settings header
-    /// and elsewhere.
-    ///
-    /// Reads `CFBundleShortVersionString` from `Info.plist`, which
-    /// `Scripts/build.sh` takes from `VERSION` in app.env (e.g. "0.9.0").
-    /// Local `swift run` builds have no Info.plist at all and show "dev".
+    static let englishName = value("CFBundleName", "NAME") ?? ProcessInfo.processInfo.processName
+    static let chineseName = value("AppChineseName", "NAME_ZH") ?? englishName
+    static var appName: String { L.pick(englishName, chineseName) }
+    /// Stable pinyin, not a display name: case is significant for the bundle and its data.
+    static let alias = value("AppNameAlias", "NAME_ZH_ALIAS") ?? englishName
+    /// Lowercase wire/storage prefix (URL schemes, defaults keys, model tags and logs).
+    static let namespace = alias.lowercased()
+    /// The three caches follow the bundle identity, never the localized display name.
+    static let environmentPrefix = alias.uppercased()
+    static let bundleIdentifier = Bundle.main.bundleIdentifier ?? development["BUNDLE_ID_PREFIX"].map { "\($0).\(alias)" } ?? alias
+    static let contactEmail = value("AppContactEmail", "CONTACT_EMAIL")
+    static let repositoryURL = (Bundle.main.infoDictionary?["AppRepositoryURL"] as? String
+        ?? development["REPOSITORY"].map { "https://github.com/\($0)" }).flatMap(URL.init(string:))
+    static var tagline: String { L.pick(value("AppTaglineEnglish", "TAGLINE_EN") ?? "", value("AppTaglineChinese", "TAGLINE_ZH") ?? "") }
     static var versionDisplay: String {
-        guard let raw = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
-              !raw.isEmpty,
-              raw != "dev",
-              raw.first?.isNumber == true else {
-            return "dev"
-        }
-        return "v\(raw)"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).map { "v\($0)" } ?? "dev"
     }
-
-    /// Returns the semver portion only ("0.9.0"), or nil for dev builds.
-    static var releaseVersion: String? {
-        guard let raw = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
-              !raw.isEmpty,
-              raw != "dev",
-              raw.first?.isNumber == true else {
-            return nil
-        }
-        return raw
-    }
-
-    /// Release page URL for the current version (or the latest releases
-    /// list when this is a dev build).
-    static var currentReleaseURL: URL {
-        if let v = releaseVersion {
-            return URL(string: "https://github.com/\(githubRepoPath)/releases/tag/v\(v)")!
-        }
-        return URL(string: "https://github.com/\(githubRepoPath)/releases")!
-    }
+    @MainActor static var icon: NSImage { NSApp.applicationIconImage }
 }

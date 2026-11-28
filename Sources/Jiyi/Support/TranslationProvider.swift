@@ -1,8 +1,9 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Common protocol implemented by `OpenAIProvider`, `GoogleProvider`,
 /// `MicrosoftProvider`, `DeepLProvider` and `SystemTranslationProvider`.
-/// Everything that translates text in Jiyi goes through this so the
+/// Everything that translates text in Targo goes through this so the
 /// ViewModel and cache layer don't have to special-case per backend.
 protocol TranslationProvider: Sendable {
     /// Stable identifier — drives cache keys and UI badges.

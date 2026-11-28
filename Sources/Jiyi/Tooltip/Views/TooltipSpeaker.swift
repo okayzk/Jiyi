@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import AVFoundation
 import Combine
 
@@ -49,7 +50,7 @@ final class TooltipSpeaker: NSObject, ObservableObject {
     }
 
     /// Posted by `stopAll()` so other players (dictionary audio) stop too.
-    static let stopAllNotification = Notification.Name("JiyiStopSpeaking")
+    static let stopAllNotification = Notification.Name("\(Branding.alias)StopSpeaking")
 
     /// Silences every voice and audio clip the tooltip started; called when
     /// a tooltip or note closes.

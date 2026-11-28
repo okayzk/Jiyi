@@ -1,7 +1,8 @@
+// Modified by Targo contributors.
 import AppKit
 
 @main
-struct JiyiApp {
+struct TargoApp {
     @MainActor
     static func main() {
         let app = NSApplication.shared

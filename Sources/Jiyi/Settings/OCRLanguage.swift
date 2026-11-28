@@ -1,7 +1,8 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// A language Vision can recognise, as Settings offers it. Curated to the
-/// ones Jiyi users are likely to need; the order is the add-language menu's.
+/// ones Targo users are likely to need; the order is the add-language menu's.
 /// The chosen codes live in `AppConfiguration.ocrLanguages`.
 struct OCRLanguage: Identifiable, Equatable {
     let code: String

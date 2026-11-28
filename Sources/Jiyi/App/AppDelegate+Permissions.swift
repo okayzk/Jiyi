@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 extension AppDelegate {
@@ -8,7 +9,7 @@ extension AppDelegate {
     /// permission rows are in view.
     func promptForAccessibilityIfNeeded() {
         guard !PermissionChecker.isAccessibilityTrusted else { return }
-        let key = "jiyi.accessibilityPromptedVersion"
+        let key = "\(Branding.namespace).accessibilityPromptedVersion"
         let version = Branding.versionDisplay
         guard UserDefaults.standard.string(forKey: key) != version else { return }
         UserDefaults.standard.set(version, forKey: key)

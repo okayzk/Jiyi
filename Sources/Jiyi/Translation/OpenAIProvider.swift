@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// `TranslationProvider` implementation that talks to an OpenAI-compatible
@@ -95,9 +96,9 @@ struct OpenAIProvider: TranslationProvider {
         let userContent = """
         请翻译下面的内容，并按系统约定的标签格式输出：
 
-        <jiyi-source>
+        <\(Branding.namespace)-source>
         \(text)
-        </jiyi-source>
+        </\(Branding.namespace)-source>
         """
         return PromptRequest(
             systemContent: systemContent,
@@ -119,39 +120,39 @@ struct OpenAIProvider: TranslationProvider {
         sections.append("目标语言：\(configuration.targetLanguage)")
 
         var tagBlock = """
-        <jiyi-result>
-          <jiyi-item>{义项 1 / 句子译文}</jiyi-item>
-          <jiyi-item>{义项 2，可选}</jiyi-item>
-        </jiyi-result>
+        <\(Branding.namespace)-result>
+          <\(Branding.namespace)-item>{义项 1 / 句子译文}</\(Branding.namespace)-item>
+          <\(Branding.namespace)-item>{义项 2，可选}</\(Branding.namespace)-item>
+        </\(Branding.namespace)-result>
         """
         if includePhonetic {
-            tagBlock += "\n<jiyi-phonetic>{IPA 音标，无把握就留空标签内部}</jiyi-phonetic>"
+            tagBlock += "\n<\(Branding.namespace)-phonetic>{IPA 音标，无把握就留空标签内部}</\(Branding.namespace)-phonetic>"
         }
         if includeDescription {
-            tagBlock += "\n<jiyi-desc>{补充说明，遵循『智能注释规则』；没有可补充就留空标签内部}</jiyi-desc>"
+            tagBlock += "\n<\(Branding.namespace)-desc>{补充说明，遵循『智能注释规则』；没有可补充就留空标签内部}</\(Branding.namespace)-desc>"
         }
 
         sections.append("""
         输出协议（严格遵守，否则解析失败）：
         - 整段输出必须只包含下列 XML 风格标签，标签外不能有任何文字、解释、寒暄、代码块。
-        - 标签 **必须** 闭合，内部不要嵌套其它 jiyi-* 标签。
+        - 标签 **必须** 闭合，内部不要嵌套其它 \(Branding.namespace)-* 标签。
 
         \(tagBlock)
 
         多义项规则：
-        - 输入是英文中有**明确多义**的单词 / 短语时（例如 china = 中国 / 瓷器；present = 礼物 / 现在 / 呈现；bank = 银行 / 河岸；spring = 春天 / 弹簧 / 泉水），输出 2~4 个 `<jiyi-item>`，按使用频率从高到低排序。
+        - 输入是英文中有**明确多义**的单词 / 短语时（例如 china = 中国 / 瓷器；present = 礼物 / 现在 / 呈现；bank = 银行 / 河岸；spring = 春天 / 弹簧 / 泉水），输出 2~4 个 `<\(Branding.namespace)-item>`，按使用频率从高到低排序。
         - 同一含义的同义表达不要拆成多个 item（例如 "短暂的；瞬息的；转瞬即逝的" 是一个 item，不是三个）。
-        - 输入是句子 / 段落 / 单义词时，只输出 **1 个** `<jiyi-item>`。
-        - `<jiyi-item>` 内放纯译文本，没有前后缀；用户复制的就是这一段。
+        - 输入是句子 / 段落 / 单义词时，只输出 **1 个** `<\(Branding.namespace)-item>`。
+        - `<\(Branding.namespace)-item>` 内放纯译文本，没有前后缀；用户复制的就是这一段。
 
-        可翻译标记（`<jiyi-translatable>`，可选）：
+        可翻译标记（`<\(Branding.namespace)-translatable>`，可选）：
         - 默认所有翻译都是"可翻译"的，**省略**这个标签即可。
-        - 仅以下三种情况输出 `<jiyi-translatable>false</jiyi-translatable>`：
+        - 仅以下三种情况输出 `<\(Branding.namespace)-translatable>false</\(Branding.namespace)-translatable>`：
           (a) 没有标准翻译的**专有名词 / 品牌名 / 产品名 / 代码标识符 / 缩略词**（例如 SwiftUI、Kubernetes、iPhone、Redis）。
           (b) 输入**本身就是目标语言**，无需翻译。
           (c) 输入是**拼写错误 / 无意义字符串 / 不能识别的非标准词**（例如 `Taober`、`asdfgh`、`xxxooo`）。
-        - 这种情况下 `<jiyi-item>` 仍然写原文本身（让用户看到结果），但客户端会跳过缓存。
-        - **当 `<jiyi-translatable>false</jiyi-translatable>` 且 `<jiyi-desc>` 已启用时，必须在 `<jiyi-desc>` 中以 1–3 句简短说明原因**：
+        - 这种情况下 `<\(Branding.namespace)-item>` 仍然写原文本身（让用户看到结果），但客户端会跳过缓存。
+        - **当 `<\(Branding.namespace)-translatable>false</\(Branding.namespace)-translatable>` 且 `<\(Branding.namespace)-desc>` 已启用时，必须在 `<\(Branding.namespace)-desc>` 中以 1–3 句简短说明原因**：
           - 专有名词 → 介绍这是什么、属于哪个领域。
           - 已是目标语言 → 直接说"输入已是目标语言（XX），无需翻译"。
           - 拼写错误 / 无意义 → 说明"未识别"，并尽量给出最接近的正确写法或最可能的猜测（如果有）。
@@ -160,13 +161,13 @@ struct OpenAIProvider: TranslationProvider {
 
         其它细节：
         - 译文保留代码片段、命令、路径、变量名、URL、错误信息等"标识符级"内容原文。
-        - 输入本身就是目标语言时，原样回写到单个 `<jiyi-item>` 并附 `<jiyi-translatable>false</jiyi-translatable>`。
+        - 输入本身就是目标语言时，原样回写到单个 `<\(Branding.namespace)-item>` 并附 `<\(Branding.namespace)-translatable>false</\(Branding.namespace)-translatable>`。
         - 多行 / 多段输入：译文必须逐行、逐段对应原文的换行结构——原文有几行译文就有几行，空行照样保留；不要把多段合并成一段，也不要自行增删换行。Markdown 列表 / 标题符号保留在行首。
         """)
 
         if includePhonetic {
             sections.append("""
-            <jiyi-phonetic> 规则：
+            <\(Branding.namespace)-phonetic> 规则：
             - 仅当输入是英文单词 / 短语 / 缩略词，且你确信音标时填写。
             - 使用国际音标 IPA，外面包一对斜杠，例如 `/ɪˈfemərəl/`。
             - 不确定 / 不适用（中文 / 句子 / 专有名词无标准发音）时，标签内部留空。
@@ -179,10 +180,10 @@ struct OpenAIProvider: TranslationProvider {
                 ? AppConfiguration.defaultConfig.smartExplanationPrompt
                 : userExplanation
             sections.append("""
-            <jiyi-desc> 内的"智能注释"规则：
+            <\(Branding.namespace)-desc> 内的"智能注释"规则：
             \(explanation)
 
-            <jiyi-desc> 内部可用 Markdown（粗体、`-` 列表、段落），但不要再包 ``` 代码块。
+            <\(Branding.namespace)-desc> 内部可用 Markdown（粗体、`-` 列表、段落），但不要再包 ``` 代码块。
             """)
         }
 
@@ -234,12 +235,12 @@ struct OpenAIProvider: TranslationProvider {
     }
 
     private func render(_ ex: PromptExample, number: Int, includePhonetic: Bool, includeDescription: Bool) -> String {
-        var out = "示例 \(number)（\(ex.title)）：\n输入：\"\(ex.input)\"\n输出：\n<jiyi-result>\n"
-        for item in ex.items { out += "  <jiyi-item>\(item)</jiyi-item>\n" }
-        out += "</jiyi-result>"
-        if includePhonetic { out += "\n<jiyi-phonetic>\(ex.phonetic)</jiyi-phonetic>" }
-        if includeDescription { out += "\n<jiyi-desc>\(ex.desc)</jiyi-desc>" }
-        if ex.untranslatable { out += "\n<jiyi-translatable>false</jiyi-translatable>" }
+        var out = "示例 \(number)（\(ex.title)）：\n输入：\"\(ex.input)\"\n输出：\n<\(Branding.namespace)-result>\n"
+        for item in ex.items { out += "  <\(Branding.namespace)-item>\(item)</\(Branding.namespace)-item>\n" }
+        out += "</\(Branding.namespace)-result>"
+        if includePhonetic { out += "\n<\(Branding.namespace)-phonetic>\(ex.phonetic)</\(Branding.namespace)-phonetic>" }
+        if includeDescription { out += "\n<\(Branding.namespace)-desc>\(ex.desc)</\(Branding.namespace)-desc>" }
+        if ex.untranslatable { out += "\n<\(Branding.namespace)-translatable>false</\(Branding.namespace)-translatable>" }
         return out
     }
 
@@ -249,8 +250,8 @@ struct OpenAIProvider: TranslationProvider {
         PromptExample(title: "句子，单义项", input: "Hello, world.", items: ["你好，世界。"]),
         PromptExample(
             title: "多段落，换行与空行逐一对应",
-            input: "Install the CLI first.\n\n- Run `Jiyi --help` to list commands.\n- Then restart the app.",
-            items: ["先安装 CLI。\n\n- 运行 `Jiyi --help` 列出命令。\n- 然后重启应用。"]
+            input: "Install the CLI first.\n\n- Run `\(Branding.englishName) --help` to list commands.\n- Then restart the app.",
+            items: ["先安装 CLI。\n\n- 运行 `\(Branding.englishName) --help` 列出命令。\n- 然后重启应用。"]
         )
     ]
 
@@ -327,8 +328,8 @@ struct OpenAIProvider: TranslationProvider {
         PromptExample(title: "句子，单义项", input: "你好，世界。", items: ["Hello, world."]),
         PromptExample(
             title: "多段落，换行与空行逐一对应",
-            input: "先安装 CLI。\n\n- 运行 `Jiyi --help` 列出命令。\n- 然后重启应用。",
-            items: ["Install the CLI first.\n\n- Run `Jiyi --help` to list commands.\n- Then restart the app."]
+            input: "先安装 CLI。\n\n- 运行 `\(Branding.englishName) --help` 列出命令。\n- 然后重启应用。",
+            items: ["Install the CLI first.\n\n- Run `\(Branding.englishName) --help` to list commands.\n- Then restart the app."]
         )
     ]
 

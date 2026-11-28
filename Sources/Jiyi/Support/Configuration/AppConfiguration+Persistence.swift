@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 extension AppConfiguration {
@@ -5,19 +6,19 @@ extension AppConfiguration {
         var config = loadSavedConfig() ?? defaultConfig
 
         let environment = ProcessInfo.processInfo.environment
-        if let value = environment["JIYI_AI_BASE_URL"], !value.isEmpty {
+        if let value = environment["\(Branding.environmentPrefix)_AI_BASE_URL"], !value.isEmpty {
             config.baseURL = value
         }
-        if let value = environment["JIYI_API_KEY"], !value.isEmpty {
+        if let value = environment["\(Branding.environmentPrefix)_API_KEY"], !value.isEmpty {
             config.apiKey = value
         }
-        if let value = environment["JIYI_TEXT_MODEL"], !value.isEmpty {
+        if let value = environment["\(Branding.environmentPrefix)_TEXT_MODEL"], !value.isEmpty {
             config.textModel = value
         }
-        if let value = environment["JIYI_SCREENSHOT_MODEL"], !value.isEmpty {
+        if let value = environment["\(Branding.environmentPrefix)_SCREENSHOT_MODEL"], !value.isEmpty {
             config.screenshotModel = value
         }
-        if let value = environment["JIYI_TARGET_LANGUAGE"], !value.isEmpty {
+        if let value = environment["\(Branding.environmentPrefix)_TARGET_LANGUAGE"], !value.isEmpty {
             config.targetLanguage = value
         }
 

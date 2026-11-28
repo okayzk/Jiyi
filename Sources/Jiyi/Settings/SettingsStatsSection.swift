@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Charts
 import SwiftUI
 
@@ -98,7 +99,7 @@ struct SettingsStatsSection: View {
                         sparklineHoverContent(for: entry)
                             .padding(10)
                             .padding(.bottom, 5) // room for the downward arrow tip
-                            .background(.regularMaterial, in: PopoverCardShape())
+                            .background { AppSurfaceStyle.current.annotationBackdrop(in: PopoverCardShape()) }
                             .overlay(
                                 PopoverCardShape()
                                     .stroke(Color.primary.opacity(0.08), lineWidth: 0.5)

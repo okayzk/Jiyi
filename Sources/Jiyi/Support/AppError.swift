@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 enum AppError: LocalizedError {
@@ -76,8 +77,8 @@ enum AppError: LocalizedError {
         switch self {
         case .accessibilityPermissionRequired:
             return L.pick(
-                "Allow Jiyi under System Settings → Privacy & Security → Accessibility, then try again.",
-                "请在系统设置 → 隐私与安全性 → 辅助功能中允许寄译，然后再试一次。"
+                "Allow \(Branding.englishName) under System Settings → Privacy & Security → Accessibility, then try again.",
+                "请在系统设置 → 隐私与安全性 → 辅助功能中允许\(Branding.chineseName)，然后再试一次。"
             )
         case .noSelectedText:
             return L.pick(
@@ -86,7 +87,7 @@ enum AppError: LocalizedError {
             )
         case .invalidAIBaseURL:
             return L.pick(
-                "Check the Base URL in Settings. Jiyi uses OpenAI-compatible Chat Completions.",
+                "Check the Base URL in Settings. \(Branding.englishName) uses OpenAI-compatible Chat Completions.",
                 "请在设置中检查 Base URL。当前版本使用 OpenAI-compatible Chat Completions。"
             )
         case .noTextModelConfigured:
@@ -117,8 +118,8 @@ enum AppError: LocalizedError {
             )
         case .noScreenshotText:
             return L.pick(
-                "Vision OCR didn't find text and AI vision isn't available. Open /tmp/jiyi-last-screenshot.png to inspect the capture, add languages in Settings → Screenshot, or enable AI with a vision model.",
-                "Vision OCR 未识别到文字，且 AI 视觉不可用。可打开 /tmp/jiyi-last-screenshot.png 查看截图，到 设置 → 截图 增加识别语言，或启用 AI 翻译并配置支持图像的模型。"
+                "Vision OCR didn't find text and AI vision isn't available. Open /tmp/\(Branding.namespace)-last-screenshot.png to inspect the capture, add languages in Settings → Screenshot, or enable AI with a vision model.",
+                "Vision OCR 未识别到文字，且 AI 视觉不可用。可打开 /tmp/\(Branding.namespace)-last-screenshot.png 查看截图，到 设置 → 截图 增加识别语言，或启用 AI 翻译并配置支持图像的模型。"
             )
         case .visionModelLikelyUnsupported(let model):
             return L.pick(
@@ -127,8 +128,8 @@ enum AppError: LocalizedError {
             )
         case .screenRecordingPermissionRequired:
             return L.pick(
-                "Allow Jiyi under System Settings → Privacy & Security → Screen Recording, then try screenshot translation again.",
-                "请在系统设置 → 隐私与安全性 → 屏幕录制中允许寄译，然后重新尝试截图翻译。"
+                "Allow \(Branding.englishName) under System Settings → Privacy & Security → Screen Recording, then try screenshot translation again.",
+                "请在系统设置 → 隐私与安全性 → 屏幕录制中允许\(Branding.chineseName)，然后重新尝试截图翻译。"
             )
         case .screenshotCancelled:
             return nil

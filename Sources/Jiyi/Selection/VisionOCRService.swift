@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 import AppKit
 import Vision
@@ -10,7 +11,7 @@ import Vision
 /// text (web / IDE / PDF screenshots), middling on handwriting / stylized
 /// fonts — see the comment on `recognize(...)` for fallback strategy.
 enum VisionOCRService {
-    /// Default recognition languages (BCP-47), tuned for the typical Jiyi
+    /// Default recognition languages (BCP-47), tuned for the typical Targo
     /// user: simplified Chinese, English, Japanese. Users can extend the
     /// list from settings. Order matters — Vision prefers earlier entries
     /// when text is ambiguous.

@@ -1,0 +1,17 @@
+# Modified by Targo contributors.
+# Generated from app.env by PopClip-plugin/package.sh.
+name:
+  en: "Targo"
+  zh-hans: "寄译"
+identifier: "io.github.okayzk.Jiyi.popclip"
+description:
+  en: "Translate the selected text with Targo"
+  zh-hans: "用寄译翻译所选文本"
+icon: icon.png
+url: "jiyi://translate?text=***"
+app:
+  name: "Targo"
+  link: "https://github.com/okayzk/Jiyi"
+  checkInstalled: true
+  bundleIdentifiers:
+    - "io.github.okayzk.Jiyi"

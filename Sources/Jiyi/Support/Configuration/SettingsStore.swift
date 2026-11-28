@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Combine
 import Foundation
 
@@ -6,7 +7,7 @@ final class SettingsStore: ObservableObject {
     @Published private(set) var configuration: AppConfiguration
     @Published private(set) var lastSavedAt: Date?
 
-    private static let lastSavedAtKey = "jiyi.configuration.lastSavedAt"
+    private static let lastSavedAtKey = "\(Branding.namespace).configuration.lastSavedAt"
 
     init(configuration: AppConfiguration = .load()) {
         self.configuration = configuration

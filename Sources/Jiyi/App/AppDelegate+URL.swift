@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import AppKit
 import Carbon
 
@@ -6,7 +7,7 @@ extension AppDelegate {
     /// `jiyi://translate?text=<percent-encoded selection>`; `URLComponents`
     /// decodes it back to the original text, newlines included.
     func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls where url.scheme?.lowercased() == "jiyi" {
+        for url in urls where url.scheme?.lowercased() == Branding.namespace {
             handleTranslateURL(url)
         }
     }
@@ -20,13 +21,13 @@ extension AppDelegate {
             AppLogger.log("GURL event without a URL string")
             return
         }
-        guard url.scheme?.lowercased() == "jiyi" else { return }
+        guard url.scheme?.lowercased() == Branding.namespace else { return }
         handleTranslateURL(url)
     }
 
     private func handleTranslateURL(_ url: URL) {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            AppLogger.log("Jiyi url unparseable, ignoring")
+            AppLogger.log("\(Branding.englishName) url unparseable, ignoring")
             return
         }
         let route = components.host
@@ -34,10 +35,10 @@ extension AppDelegate {
         switch route {
         case "translate":
             let text = components.queryItems?.first(where: { $0.name == "text" })?.value ?? ""
-            AppLogger.log("jiyi://translate received length=\(text.count)")
+            AppLogger.log("\(Branding.namespace)://translate received length=\(text.count)")
             translateText(text, bypassCache: false, showPanel: true, preservesLineBreaks: false)
         default:
-            AppLogger.log("unhandled Jiyi url route=\(route)")
+            AppLogger.log("unhandled \(Branding.englishName) url route=\(route)")
         }
     }
 }

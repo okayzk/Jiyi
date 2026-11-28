@@ -1,3 +1,4 @@
+# Modified by Targo contributors.
 # macOS
 .DS_Store
 *.swp
@@ -10,9 +11,7 @@ Package.resolved
 *.xcodeproj/
 *.xcworkspace/
 
-# Generated icon assets — drawn by Scripts/generate-icons.swift on every build.
-# docs/icon.png (for the README) is committed: regenerate it with
-# `swift Scripts/generate-icons.swift --png docs/icon.png` after changing the drawing.
+# Outputs left by pre-Icon Composer builds. Resources/AppIcon.icon is the source.
 Resources/AppIcon.icns
 Resources/AppIcon.iconset/
 Resources/AppIcon-preview.png
@@ -23,7 +22,7 @@ Resources/MenuBarIcon.png
 /tmp/jiyi-last-screenshot.png
 
 # PopClip extension package (built by PopClip-plugin/package.sh)
-PopClip-plugin/Jiyi.popclipextz
+PopClip-plugin/*.popclipextz
 dist/
 .tmp/
 .claude/release.local.md

@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import AppKit
 
 /// The menu bar item and its menu. Every entry calls back into
@@ -26,9 +27,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         super.init()
 
         if let button = statusItem.button {
-            // Plain "Jiyi" text until the app has a menu bar glyph.
-            button.title = Branding.appName
-            button.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
+            button.image = StatusBarGlyph.image()
+            button.imagePosition = .imageOnly
+            button.setAccessibilityLabel(Branding.appName)
             button.setAccessibilityIdentifier("statusItem")
         }
         menu.delegate = self

@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import AppKit
 import Carbon
 import Combine
@@ -60,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        AppLogger.log("Jiyi launched pid=\(ProcessInfo.processInfo.processIdentifier) ax=\(PermissionChecker.isAccessibilityTrusted)")
+        AppLogger.log("\(Branding.englishName) launched pid=\(ProcessInfo.processInfo.processIdentifier) ax=\(PermissionChecker.isAccessibilityTrusted)")
         NSApp.setActivationPolicy(.accessory)
         L.override = settingsStore.configuration.uiLanguage
         applyAppearance(settingsStore.configuration.appearanceMode)
@@ -85,7 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Updater.shared.start()
         // Scripts/accessibility_audit.swift opens each pane this way, so it
         // reads every pane without clicking the toolbar.
-        if let name = ProcessInfo.processInfo.environment["JIYI_OPEN_SETTINGS"],
+        if let name = ProcessInfo.processInfo.environment["\(Branding.environmentPrefix)_OPEN_SETTINGS"],
            let pane = SettingsWindowController.Pane.allCases.first(where: { $0.identifier == "settings.\(name)" }) {
             settingsWindowController.show(pane)
         }
@@ -106,7 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &cancellables)
     }
 
-    /// Launching Jiyi again while it is already running (Finder double
+    /// Launching Targo again while it is already running (Finder double
     /// click, Dock / Spotlight, `open -a`) sends a reopen event. The app is
     /// menu-bar-only, so there is no window to bring forward — use the
     /// event as a settings entry point instead. This also keeps settings
@@ -197,7 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        AppLogger.log("Jiyi terminating")
+        AppLogger.log("\(Branding.englishName) terminating")
         NSAppleEventManager.shared().removeEventHandler(
             forEventClass: AEEventClass(kInternetEventClass),
             andEventID: AEEventID(kAEGetURL)
