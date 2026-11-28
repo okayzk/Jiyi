@@ -48,7 +48,7 @@ struct OpenAIProvider: TranslationProvider {
                         .text(role: "system", content: request.systemContent),
                         .text(role: "user", content: request.userContent)
                     ]
-                    parse = TranslationOutputParser.parse
+                    parse = { TranslationOutputParser.parse($0) }
                 }
 
                 let client = OpenAICompatibleClient(configuration: configuration)
