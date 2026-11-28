@@ -10,12 +10,9 @@ extension TranslatorViewModel {
         switch state {
         case .text(let segments):
             guard segments.hasAnyContent else { return nil }
-        case .screenshotSuccess(let output, _, _),
-             .screenshotStreaming(_, let output, _, _):
-            guard !output.items.isEmpty else { return nil }
         case .input:
             break
-        case .idle, .screenshotLoading, .failure:
+        case .idle, .recognizingScreenshot, .failure:
             return nil
         }
 

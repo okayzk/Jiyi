@@ -169,9 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 break
             }
         }
-        if configuration.screenshotUseVisionOCR {
-            VisionOCRService.prewarm()
-        }
+        VisionOCRService.prewarm()
     }
 
     private var lastPrewarmAt: Date = .distantPast

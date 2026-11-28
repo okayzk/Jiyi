@@ -13,9 +13,8 @@ enum TranslationState: Equatable {
     /// the user has neither AI nor API enabled; the UI renders an empty
     /// state with a "Open settings" prompt.
     case text(TextSegments)
-    case screenshotLoading(message: String, model: String, source: String)
-    case screenshotStreaming(raw: String, output: TranslationOutput, model: String, source: String)
-    case screenshotSuccess(output: TranslationOutput, source: String, model: String)
+    /// OCR is reading a fresh screenshot; its text then starts `.text`.
+    case recognizingScreenshot
     case failure(DisplayError)
 }
 extension TranslationState {
@@ -29,11 +28,7 @@ extension TranslationState {
     var sourceText: String {
         switch self {
         case .text(let segments): return segments.source
-        case .screenshotLoading(_, _, let source),
-             .screenshotStreaming(_, _, _, let source),
-             .screenshotSuccess(_, let source, _):
-            return source
-        case .idle, .input, .failure: return ""
+        case .idle, .input, .recognizingScreenshot, .failure: return ""
         }
     }
 
@@ -52,10 +47,7 @@ extension TranslationState {
                 if !output.items.isEmpty { return output }
             }
             return .empty
-        case .screenshotStreaming(_, let output, _, _),
-             .screenshotSuccess(let output, _, _):
-            return output
-        case .idle, .input, .screenshotLoading, .failure:
+        case .idle, .input, .recognizingScreenshot, .failure:
             return .empty
         }
     }

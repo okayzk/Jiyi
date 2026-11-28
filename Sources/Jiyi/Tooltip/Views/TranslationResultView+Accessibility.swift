@@ -28,17 +28,15 @@ extension TranslationResultView {
             }
             return [1, dictionary] + rows
         case .input: return [2]
-        case .screenshotLoading: return [3]
-        case .screenshotStreaming: return [4]
-        case .screenshotSuccess: return [5]
+        case .recognizingScreenshot: return [3]
         case .failure: return [6]
         case .idle: return [0]
         }
     }
 
     /// The window's answer once it has landed, for VoiceOver: the dictionary
-    /// entry, else the main result (or its error when every service failed),
-    /// or the screenshot's result. Nil while it is still coming.
+    /// entry, else the main result (or its error when every service failed).
+    /// Nil while it is still coming.
     var announcement: String? {
         switch viewModel.state {
         case .text(let segments):
@@ -57,11 +55,9 @@ extension TranslationResultView {
             case .loading, .streaming:
                 return nil
             }
-        case .screenshotSuccess(let output, _, _):
-            return output.items.joined(separator: "\n")
         case .failure(let error):
             return error.title
-        case .idle, .input, .screenshotLoading, .screenshotStreaming:
+        case .idle, .input, .recognizingScreenshot:
             return nil
         }
     }

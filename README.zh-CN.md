@@ -26,7 +26,7 @@
 - ⚡ **一键划词翻译** — 在 macOS 任何应用里选中文本，按 `⌥D`，~200ms 出结果；`Esc` 关闭
 - 🔁 **反向翻译** — 选中的文本已经是目标语言时，自动改译成第二目标语言（默认中英互译）
 - ⌨️ **手动输入翻译** — 没选中文字时按 `⌥D` 会出现输入框，输入 / 粘贴即可；翻译后原文保留在译文上方，点一下就能重新编辑再翻
-- 🖼️ **截图翻译** — 按 `⌥S` 框选区域即可翻译。默认走本地 Vision OCR（快 + 隐私 + 免费）；OCR 找不到文字时自动 fallback 到 AI 视觉
+- 🖼️ **截图翻译** — 按 `⌥S` 框选区域即可翻译。文字由 macOS Vision OCR 在本地识别（快 + 隐私 + 免费）
 - 🔀 **多源并列对照** — Google、Microsoft、DeepL 和 Apple 本地翻译的结果显示在上方，AI 结果在下方；每条结果都能单独切换服务或折叠
 - 🧠 **AI 词典模式** — 单词查询能返回多个义项、IPA 音标、用法解释
 - 📖 **查词** — 单词和固定搭配显示独立词典卡片，包含英美音标和发音播放、分组释义、双语例句和相关词组；主源为有道，macOS 内置词典作为离线兜底，词典命中时默认跳过翻译
@@ -144,7 +144,7 @@ API 子页还有可选的 **回退** 开关：某个 provider 失败或不可达
 - **Base URL** — 任何 OpenAI 兼容接口，例如 `https://api.openai.com/v1`、`http://localhost:11434/v1`（Ollama）、`https://generativelanguage.googleapis.com/v1beta/openai/`（Gemini OpenAI 兼容层）
 - **API Key** — 本地保存在 `~/Library/Preferences/io.github.okayzk.Jiyi.plist`
 - **翻译模型** — 划词翻译用的模型名（如 `gpt-4o-mini`、`qwen2.5:7b`）
-- **截图模型** — Vision OCR 关闭时用的视觉模型（如 `gpt-4o`、`claude-3.5-sonnet`）
+- **模型类型** — 「通用大模型」（多义项、音标、智能注释）或「翻译专用模型」（如 Index-Translate，只返回译文）
 - **超时** — 单次 AI 请求的空闲等待上限（Google / Microsoft 固定 15 秒，DeepL 20 秒）
 - **音标** — 给单词查询追加 IPA
 - **智能注释** — 添加词典风格的释义块（习语、专有名词定义等）
@@ -152,12 +152,7 @@ API 子页还有可选的 **回退** 开关：某个 provider 失败或不可达
 
 #### 截图 OCR 设置
 
-通用页 **截图** 区域控制 `⌥S` 的行为：
-
-- ☑️ **使用 Vision OCR**（默认开启）— 用 macOS Vision 在本地识别文字（**完全不需要 AI**），再交给翻译 provider
-- ☐ 关闭 **Vision OCR** — 直接把截图发给 AI 视觉模型
-
-下方的 chip 行可以增删识别语言。默认：简体中文 + 英文 + 日文。
+`⌥S` 用 macOS Vision 在本地识别文字（**完全不需要 AI**），再交给翻译 provider。识别语言在高级页 **截图** 区域增删，默认：简体中文 + 英文 + 日文。
 
 ---
 
@@ -209,7 +204,7 @@ API 子页还有可选的 **回退** 开关：某个 provider 失败或不可达
 - **快捷键没反应** — 辅助功能未授权（点菜单栏的飞雁图标，权限行会是橙点），或者别的 App 开了 macOS 安全键盘输入（1Password 自动填充、Terminal 的 Secure Keyboard Entry、密码输入框获得焦点）；这种情况下设置面板会显示警告。
 - **截图翻译没结果** — 先看屏幕录制权限，再打开 `/tmp/jiyi-last-screenshot.png` 看实际截到了什么。
 - **报 bug** — 附上 `/tmp/jiyi.log`（超过 ~1 MB 会轮转到 `/tmp/jiyi.old.log`）。
-- **脚本化配置 AI** — 这些环境变量会在单次运行中覆盖保存的设置：`JIYI_AI_BASE_URL`、`JIYI_API_KEY`、`JIYI_TEXT_MODEL`、`JIYI_SCREENSHOT_MODEL`、`JIYI_TARGET_LANGUAGE`。
+- **脚本化配置 AI** — 这些环境变量会在单次运行中覆盖保存的设置：`JIYI_AI_BASE_URL`、`JIYI_API_KEY`、`JIYI_TEXT_MODEL`、`JIYI_TARGET_LANGUAGE`。
 
 ---
 

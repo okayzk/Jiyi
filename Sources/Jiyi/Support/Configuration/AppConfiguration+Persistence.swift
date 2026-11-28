@@ -15,9 +15,6 @@ extension AppConfiguration {
         if let value = environment["\(Branding.environmentPrefix)_TEXT_MODEL"], !value.isEmpty {
             config.textModel = value
         }
-        if let value = environment["\(Branding.environmentPrefix)_SCREENSHOT_MODEL"], !value.isEmpty {
-            config.screenshotModel = value
-        }
         if let value = environment["\(Branding.environmentPrefix)_TARGET_LANGUAGE"], !value.isEmpty {
             config.targetLanguage = value
         }

@@ -25,6 +25,7 @@ Substantial modifications in this repository:
   - PopClip extension and the jiyi://translate URL scheme
   - Manual input translation and reverse (secondary target language)
   - Result typography and tooltip layout rework
+  - Screenshot translation reads text with on-device OCR only (AI vision removed)
   - Replacement artwork: docs/icon.png and PopClip-plugin/Targo.popclipext/icon.png
 
 Third-party software:

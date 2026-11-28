@@ -19,7 +19,7 @@ enum VisionOCRService {
 
     /// Run OCR on a PNG/JPEG image. Returns the recognised text, with each
     /// detected line joined by `\n`. Returns an empty string if Vision
-    /// found nothing — caller decides whether to fall back to AI vision.
+    /// found nothing.
     ///
     /// - Parameters:
     ///   - imageData: raw PNG or JPEG bytes (whatever the screenshot file

@@ -2,19 +2,8 @@
 import Foundation
 
 extension AppDelegate {
-    /// Screenshot translation has three possible flows:
-    ///
-    ///   1. **Vision OCR ON (default)**: capture → on-device OCR → text →
-    ///      multi-provider text translation. Same UI as selection translation.
-    ///   2. **Vision OCR ON + no text recognised**: auto-fall-back to AI
-    ///      vision so the user still gets a translation. Requires AI to be
-    ///      enabled AND `screenshotModel` configured.
-    ///   3. **Vision OCR OFF**: capture → AI vision directly. Requires AI
-    ///      to be enabled AND `screenshotModel` configured.
-    ///
-    /// When AI is disabled and OCR can't help, we surface a clear error
-    /// instead of letting the underlying request fail with a generic
-    /// "model not configured" message.
+    /// Screenshot translation: capture → on-device Vision OCR → the regular
+    /// text translation, so the result looks like a selection's.
     func translateScreenshot() {
         AppLogger.log("translateScreenshot invoked")
         currentTranslationTask?.cancel()
@@ -35,12 +24,7 @@ extension AppDelegate {
                 let capture = try await self.screenshotProvider.captureInteractiveScreenshot()
                 try Task.checkCancellation()
                 TranslationStats.shared.recordTranslation()
-                let config = self.settingsStore.configuration
-                if config.screenshotUseVisionOCR {
-                    await self.runOCRThenTranslate(capture: capture)
-                } else {
-                    await self.runAIVisionTranslate(capture: capture)
-                }
+                await self.runOCRThenTranslate(capture: capture)
                 try Task.checkCancellation()
             } catch is CancellationError {
                 AppLogger.log("translateScreenshot: cancelled by newer request")
@@ -55,13 +39,9 @@ extension AppDelegate {
         currentScreenshotTask = task
     }
 
-    /// OCR mode — try local Vision recognition first; on empty result fall
-    /// back to AI vision when it's available, otherwise show a friendly
-    /// "no text + no AI" error. Tooltip shows a transitional "recognising…"
-    /// state while OCR runs, then switches into the regular dual-segment
-    /// text translation UI once text is in hand.
+    /// The tooltip shows "recognising…" while OCR runs, then the regular
+    /// text translation once text is in hand.
     private func runOCRThenTranslate(capture: ScreenshotCapture) async {
-        let config = settingsStore.configuration
         viewModel.beginScreenshotOCR()
         panelController.show(anchor: screenshotAnchor(for: capture))
 
@@ -69,18 +49,12 @@ extension AppDelegate {
         do {
             text = try await VisionOCRService.recognize(
                 imageData: capture.imageData,
-                languages: config.ocrLanguages
+                languages: settingsStore.configuration.ocrLanguages
             )
         } catch {
-            AppLogger.log("ocr failed, attempting AI vision fallback: \(error)")
-            // OCR threw (e.g. Vision framework error) — try AI vision if
-            // configured, otherwise tell the user why nothing happened.
+            AppLogger.log("ocr failed: \(error)")
             if Task.isCancelled { return }
-            if isAIVisionAvailable(config: config) {
-                await runAIVisionTranslate(capture: capture, alreadyShowing: true)
-            } else {
-                viewModel.showError(AppError.noScreenshotText)
-            }
+            viewModel.showError(AppError.noScreenshotText)
             return
         }
 
@@ -97,14 +71,8 @@ extension AppDelegate {
         // Require at least 2 chars so a stray punctuation pick doesn't
         // masquerade as a successful recognition.
         if trimmed.count < 2 {
-            AppLogger.log("ocr returned no usable text (\(trimmed.count) chars)")
-            if isAIVisionAvailable(config: config) {
-                AppLogger.log("falling back to AI vision")
-                await runAIVisionTranslate(capture: capture, alreadyShowing: true)
-            } else {
-                AppLogger.log("AI vision unavailable, surfacing no-text error")
-                viewModel.showError(AppError.noScreenshotText)
-            }
+            AppLogger.log("ocr returned no usable text (\(trimmed.count) chars) screenshotPath=\(capture.savedPath)")
+            viewModel.showError(AppError.noScreenshotText)
             return
         }
 
@@ -112,30 +80,6 @@ extension AppDelegate {
         let selection = SelectedText(text: trimmed, anchorRect: nil)
         viewModel.beginTextTranslation(source: trimmed)
         await viewModel.translateSelection(selection)
-    }
-
-    /// AI vision path — only run when AI is enabled AND a screenshot
-    /// model is configured. The check is duplicated from
-    /// `isAIVisionAvailable` so the error message can be specific (and so
-    /// we don't make the user squint at a generic 'model not configured'
-    /// trace when the real intent was "AI is off").
-    private func runAIVisionTranslate(capture: ScreenshotCapture, alreadyShowing: Bool = false) async {
-        let config = settingsStore.configuration
-        guard isAIVisionAvailable(config: config) else {
-            AppLogger.log("AI vision unavailable (aiEnabled=\(config.aiEnabled), model='\(config.screenshotModel)')")
-            if !alreadyShowing {
-                panelController.show(anchor: screenshotAnchor(for: capture))
-            }
-            viewModel.showError(config.aiEnabled
-                ? AppError.noScreenshotModelConfigured
-                : AppError.aiDisabledForVision)
-            return
-        }
-        viewModel.beginScreenshotTranslation()
-        if !alreadyShowing {
-            panelController.show(anchor: screenshotAnchor(for: capture))
-        }
-        await viewModel.translateScreenshot(capture)
     }
 
     /// Prefer the reverse-engineered screenshot rect (which lets the
@@ -146,11 +90,5 @@ extension AppDelegate {
             return .rect(rect)
         }
         return .point(capture.anchorPoint)
-    }
-
-    private func isAIVisionAvailable(config: AppConfiguration) -> Bool {
-        guard config.aiEnabled else { return false }
-        let model = config.screenshotModel.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !model.isEmpty
     }
 }

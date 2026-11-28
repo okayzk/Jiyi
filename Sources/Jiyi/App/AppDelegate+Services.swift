@@ -44,10 +44,6 @@ extension AppDelegate {
             recordCacheMiss: { TranslationStats.shared.recordCacheMiss() },
             lookUpWord: { query, source, bypassCache, cacheEnabled in
                 await DictionaryLookup.entry(for: query, in: source, bypassCache: bypassCache, cacheEnabled: cacheEnabled)
-            },
-            translateScreenshot: { imageData, configuration, onDelta in
-                try await ScreenshotVisionService(configuration: configuration)
-                    .streamTranslateScreenshot(imageData, onDelta: onDelta)
             }
         )
     }

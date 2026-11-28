@@ -228,17 +228,13 @@ struct TranslationResultView: View {
         case .input, .text:
             // Drawn by `sourceArea` and `shownResult`.
             EmptyView()
-        case .screenshotLoading(let message, _, _):
+        case .recognizingScreenshot:
             HStack(spacing: 9) {
                 ProgressView().controlSize(.small)
-                Text(message)
+                Text(L.pick("Recognising text…", "识别截图文字…"))
                     .font(typography.translation)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-        case .screenshotStreaming(_, let output, _, _):
-            screenshotItems(output, isStreaming: true)
-        case .screenshotSuccess(let output, _, _):
-            screenshotItems(output, isStreaming: false)
         case .failure(let error):
             failureBlock(error)
         }

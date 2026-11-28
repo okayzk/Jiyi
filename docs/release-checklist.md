@@ -28,7 +28,7 @@ When a release fixes a bug that is not on this list, add its reproduction here i
 
 1. Press ⌥S and drag over text: the recognised text is translated in the same multi-row tooltip, placed beside the captured region.
 2. Press ⌥S and cancel with Esc: nothing opens and no error is shown.
-3. With Vision OCR off and no AI configured, ⌥S shows the "AI vision unavailable" message with how to fix it.
+3. ⌥S over an area with no text shows "No readable text found in screenshot" with how to check the capture.
 
 ## Manual input
 

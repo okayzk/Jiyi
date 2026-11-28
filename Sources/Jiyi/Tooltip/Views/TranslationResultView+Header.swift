@@ -140,15 +140,11 @@ extension TranslationResultView {
 
     private var headerTitle: String {
         switch viewModel.state {
-        case .screenshotLoading(_, let model, _),
-             .screenshotStreaming(_, _, let model, _),
-             .screenshotSuccess(_, _, let model):
-            return model.isEmpty ? Branding.appName : model
         case .text(let segments):
             return segments.languagePairLabel ?? Branding.appName
         case .input:
             return viewModel.inputPrevious?.languagePairLabel ?? L.pick("Type to Translate", "输入翻译")
-        case .idle, .failure:
+        case .idle, .recognizingScreenshot, .failure:
             return Branding.appName
         }
     }
@@ -157,11 +153,9 @@ extension TranslationResultView {
         switch viewModel.state {
         case .text(let segments):
             return segments.hasAnyContent
-        case .screenshotStreaming(_, let output, _, _):
-            return !output.result.isEmpty
-        case .screenshotSuccess, .input:
+        case .input:
             return true
-        case .idle, .screenshotLoading, .failure:
+        case .idle, .recognizingScreenshot, .failure:
             return false
         }
     }

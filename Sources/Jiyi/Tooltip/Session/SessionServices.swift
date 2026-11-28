@@ -13,7 +13,4 @@ struct SessionServices {
     /// Counts a translation that called a service.
     var recordCacheMiss: () -> Void
     var lookUpWord: (_ query: String, DictionarySource, _ bypassCache: Bool, _ cacheEnabled: Bool) async -> DictionaryEntry?
-    /// Streams the AI vision translation of a screenshot; returns the full
-    /// raw response.
-    var translateScreenshot: (_ imageData: Data, AppConfiguration, _ onDelta: @escaping (String) -> Void) async throws -> String
 }

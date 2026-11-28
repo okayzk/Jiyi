@@ -58,7 +58,7 @@ final class SettingsModel: ObservableObject {
         defaults.baseURL = draft.baseURL
         defaults.apiKey = draft.apiKey
         defaults.textModel = draft.textModel
-        defaults.screenshotModel = draft.screenshotModel
+        defaults.aiModelKind = draft.aiModelKind
         draft = defaults
         save()
     }

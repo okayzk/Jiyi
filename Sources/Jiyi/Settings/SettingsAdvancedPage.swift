@@ -41,21 +41,9 @@ struct SettingsAdvancedPage: View {
     private var ocrSection: some View {
         SettingsSection(
             title: L.pick("Screenshot", "截图"),
-            footer: L.pick(
-                "Without OCR, screenshots go to the AI screenshot model.",
-                "关闭 OCR 时，截图直接发给 AI 截图模型。"
-            )
+            footer: L.pick("Text in screenshots is recognized on this Mac.", "截图里的文字在本机识别。")
         ) {
-            SettingsToggleRow(
-                title: L.pick("Recognize Text on This Mac (OCR)", "在本机识别文字（OCR）"),
-                id: "settings.advanced.ocr",
-                isOn: $draft.screenshotUseVisionOCR,
-                onChange: save
-            )
-            SettingsRowDivider()
             ocrLanguagesRow
-                .opacity(draft.screenshotUseVisionOCR ? 1 : SettingsStyle.disabledOpacity)
-                .disabled(!draft.screenshotUseVisionOCR)
         }
     }
 

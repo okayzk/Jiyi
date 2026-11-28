@@ -51,14 +51,6 @@ struct SettingsAISection: View {
                 SettingsRowDivider()
                 modelKindRow
                 SettingsRowDivider()
-                SettingsTextRow(
-                    title: L.pick("Screenshot Model", "截图模型"),
-                    text: $draft.screenshotModel,
-                    placeholder: "vision model",
-                    id: "settings.ai.screenshotModel",
-                    onChange: debouncedSave
-                )
-                SettingsRowDivider()
                 timeoutRow
                 SettingsRowDivider()
                 testRow
@@ -90,8 +82,9 @@ struct SettingsAISection: View {
                 .opacity(draft.smartExplanationEnabled && !isTranslationOnly ? 1 : SettingsStyle.disabledOpacity)
                 .disabled(!draft.smartExplanationEnabled || isTranslationOnly)
                 SettingsRowDivider()
-                // Screenshot AI still uses the system prompt, so it stays editable.
                 promptRow(.system)
+                    .opacity(generalOnly)
+                    .disabled(isTranslationOnly)
                 SettingsRowDivider()
                 promptRow(.explanation)
                     .opacity(generalOnly)

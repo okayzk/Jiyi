@@ -44,7 +44,6 @@ struct AppConfiguration: Codable, Equatable {
     var textModel: String
     /// Decides how `textModel` is prompted and parsed; see `AIModelKind`.
     var aiModelKind: AIModelKind
-    var screenshotModel: String
     var targetLanguage: String
     /// Used instead of `targetLanguage` when the source is already in the
     /// target language (Chinese ⇄ English for most users). Empty disables
@@ -58,15 +57,9 @@ struct AppConfiguration: Codable, Equatable {
     var smartExplanationExpandedByDefault: Bool
 
     // MARK: - Screenshot
-    /// When on (default), screenshot translation runs macOS Vision OCR
-    /// first to extract text, then feeds the text through the regular
-    /// multi-provider pipeline (API rows + AI segment). When off, the
-    /// screenshot bytes are sent directly to the configured AI vision
-    /// model. We auto-fall-back to AI vision when OCR finds no text.
-    var screenshotUseVisionOCR: Bool
-    /// BCP-47 codes Vision should try when recognising. Order matters —
-    /// Vision prefers earlier entries on ambiguity. Defaults to
-    /// Simplified Chinese + English + Japanese.
+    /// Screenshots are always read by on-device Vision OCR, then translated
+    /// like a selection. These BCP-47 codes are what Vision tries, earlier
+    /// ones first on ambiguity.
     var ocrLanguages: [String]
 
     // MARK: - Cross-cutting
@@ -113,7 +106,6 @@ struct AppConfiguration: Codable, Equatable {
         apiKey: String,
         textModel: String,
         aiModelKind: AIModelKind = .general,
-        screenshotModel: String,
         targetLanguage: String,
         secondaryTargetLanguage: String = "",
         systemPrompt: String,
@@ -129,7 +121,6 @@ struct AppConfiguration: Codable, Equatable {
         cacheMaxEntries: Int = 2000,
         textHotKey: KeyboardShortcutConfig = .defaultText,
         screenshotHotKey: KeyboardShortcutConfig = .defaultScreenshot,
-        screenshotUseVisionOCR: Bool = true,
         ocrLanguages: [String] = AppConfiguration.defaultOCRLanguages,
         pinnedNoteFollowsAcrossSpaces: Bool = false,
         launchAtLogin: Bool = false,
@@ -152,7 +143,6 @@ struct AppConfiguration: Codable, Equatable {
         self.apiKey = apiKey
         self.textModel = textModel
         self.aiModelKind = aiModelKind
-        self.screenshotModel = screenshotModel
         self.targetLanguage = targetLanguage
         self.secondaryTargetLanguage = secondaryTargetLanguage
         self.systemPrompt = systemPrompt
@@ -168,7 +158,6 @@ struct AppConfiguration: Codable, Equatable {
         self.cacheMaxEntries = cacheMaxEntries
         self.textHotKey = textHotKey
         self.screenshotHotKey = screenshotHotKey
-        self.screenshotUseVisionOCR = screenshotUseVisionOCR
         self.ocrLanguages = ocrLanguages
         self.pinnedNoteFollowsAcrossSpaces = pinnedNoteFollowsAcrossSpaces
         self.launchAtLogin = launchAtLogin
@@ -244,7 +233,6 @@ struct AppConfiguration: Codable, Equatable {
         textModel = try container.decodeIfPresent(String.self, forKey: .textModel) ?? defaults.textModel
         // `try?`: a kind this build doesn't know falls back instead of failing the configuration.
         aiModelKind = (try? container.decodeIfPresent(AIModelKind.self, forKey: .aiModelKind)) ?? defaults.aiModelKind
-        screenshotModel = try container.decodeIfPresent(String.self, forKey: .screenshotModel) ?? defaults.screenshotModel
         targetLanguage = try container.decodeIfPresent(String.self, forKey: .targetLanguage) ?? defaults.targetLanguage
         secondaryTargetLanguage = try container.decodeIfPresent(String.self, forKey: .secondaryTargetLanguage) ?? defaults.secondaryTargetLanguage
         systemPrompt = try container.decodeIfPresent(String.self, forKey: .systemPrompt) ?? defaults.systemPrompt
@@ -260,7 +248,6 @@ struct AppConfiguration: Codable, Equatable {
         cacheMaxEntries = try container.decodeIfPresent(Int.self, forKey: .cacheMaxEntries) ?? defaults.cacheMaxEntries
         textHotKey = try container.decodeIfPresent(KeyboardShortcutConfig.self, forKey: .textHotKey) ?? defaults.textHotKey
         screenshotHotKey = try container.decodeIfPresent(KeyboardShortcutConfig.self, forKey: .screenshotHotKey) ?? defaults.screenshotHotKey
-        screenshotUseVisionOCR = try container.decodeIfPresent(Bool.self, forKey: .screenshotUseVisionOCR) ?? defaults.screenshotUseVisionOCR
         ocrLanguages = try container.decodeIfPresent([String].self, forKey: .ocrLanguages) ?? defaults.ocrLanguages
         if ocrLanguages.isEmpty {
             // Healing — if a user somehow saved an empty list, restore the

@@ -26,7 +26,7 @@ Hit a hotkey, get a translation. Works **out of the box** with built-in Google +
 - ⚡ **One-hotkey translation** — press `⌥D` on any selected text, anywhere in macOS, and a tooltip appears in ~200ms. `Esc` dismisses it
 - 🔁 **Reverse translation** — text that's already in your target language is translated into your secondary language instead (Chinese ⇄ English out of the box)
 - ⌨️ **Type to translate** — press `⌥D` with nothing selected and a text box appears; type or paste. The original stays above the result, and clicking it reopens the editor for another pass
-- 🖼️ **Screenshot translation** — press `⌥S`, drag a region, get the translation. On-device Vision OCR by default (fast + private + free); falls back to AI vision if you've configured one
+- 🖼️ **Screenshot translation** — press `⌥S`, drag a region, get the translation. Text is recognised on-device with macOS Vision OCR (fast + private + free)
 - 🔀 **Multi-source side-by-side** — Google, Microsoft, DeepL and Apple's on-device engine stack above your AI result, each with its own switch and collapse controls
 - 🧠 **AI dictionary mode** — for single words, AI providers can return multiple meanings, IPA phonetics, and a short usage explanation
 - 📖 **Dictionary lookup** — a dedicated card for single words and short fixed phrases, with UK/US IPA and pronunciation playback, grouped senses, bilingual examples and related phrases; Youdao is the primary source, macOS's built-in dictionary is the offline fallback, and a dictionary hit skips translation by default
@@ -144,7 +144,7 @@ Inside **AI Translation** subpage:
 - **Base URL** — any OpenAI-compatible endpoint, e.g. `https://api.openai.com/v1`, `http://localhost:11434/v1` (Ollama), `https://generativelanguage.googleapis.com/v1beta/openai/` (Gemini OpenAI-compat)
 - **API Key** — kept locally in `~/Library/Preferences/io.github.okayzk.Jiyi.plist`
 - **Translation Model** — model name to use for selection translation (e.g. `gpt-4o-mini`, `qwen2.5:7b`)
-- **Screenshot Model** — vision-capable model used when **Vision OCR** is OFF (e.g. `gpt-4o`, `claude-3.5-sonnet`)
+- **Model Type** — *General LLM* (senses, phonetics, explanations) or *Translation-Only* (models such as Index-Translate: plain translation)
 - **Timeout** — idle limit per AI request (Google / Microsoft use a fixed 15 s, DeepL 20 s)
 - **Phonetic** — append IPA to single-word lookups
 - **Smart Explanation** — add a dictionary-style explanation block (idioms, proper-noun definitions, etc.)
@@ -152,12 +152,7 @@ Inside **AI Translation** subpage:
 
 #### Screenshot OCR settings
 
-The **Screenshot** section in the General page controls how `⌥S` works:
-
-- ☑️ **Use Vision OCR** (on by default) — recognise text on-device with macOS Vision (no AI needed!), then translate via the selected providers
-- ☐ **Use Vision OCR** OFF — send the screenshot directly to your AI vision model
-
-Add or remove recognition languages from the chip row below. Default: Simplified Chinese + English + Japanese.
+`⌥S` recognises text on-device with macOS Vision (no AI needed), then translates it via the selected providers. Add or remove recognition languages in the **Screenshot** section of the Advanced page. Default: Simplified Chinese + English + Japanese.
 
 ---
 
@@ -209,7 +204,7 @@ Add or remove recognition languages from the chip row below. Default: Simplified
 - **Hotkeys do nothing** — Accessibility isn't granted (menu bar icon → Permissions shows an orange dot), or another app has turned on macOS Secure Keyboard Entry (1Password autofill, Terminal with that option on, a focused password field); settings shows a warning while that's the case.
 - **Screenshot translation produces nothing** — check Screen Recording permission, then open `/tmp/jiyi-last-screenshot.png` to see what was captured.
 - **Reporting a bug** — attach `/tmp/jiyi.log` (rotates at ~1 MB to `/tmp/jiyi.old.log`).
-- **Scripting the AI config** — these environment variables override the saved settings for one run: `JIYI_AI_BASE_URL`, `JIYI_API_KEY`, `JIYI_TEXT_MODEL`, `JIYI_SCREENSHOT_MODEL`, `JIYI_TARGET_LANGUAGE`.
+- **Scripting the AI config** — these environment variables override the saved settings for one run: `JIYI_AI_BASE_URL`, `JIYI_API_KEY`, `JIYI_TEXT_MODEL`, `JIYI_TARGET_LANGUAGE`.
 
 ---
 

@@ -31,12 +31,6 @@ struct OpenAICompatibleClient {
         onDelta: @escaping @MainActor (String) -> Void
     ) async throws -> String {
         let request = try makeRequest(model: model, messages: messages, temperature: temperature, stream: true)
-        let isVisionRequest = messages.contains { message in
-            if case .parts(let parts) = message.content {
-                return parts.contains { if case .imageURL = $0 { return true } else { return false } }
-            }
-            return false
-        }
 
         let requestStart = Date()
         var ttfbLogged = false
@@ -89,10 +83,7 @@ struct OpenAICompatibleClient {
 
             guard (200..<300).contains(httpResponse.statusCode) else {
                 let detail = errorBody.isEmpty ? "HTTP \(httpResponse.statusCode)" : errorBody
-                AppLogger.log("OpenAI stream non-2xx status=\(httpResponse.statusCode) model=\(model) vision=\(isVisionRequest) body=\(detail.prefix(400))")
-                if isVisionRequest {
-                    throw AppError.aiRequestFailed("HTTP \(httpResponse.statusCode)：\(detail.prefix(200))。该模型可能不支持图像输入，请在设置里换一个 vision 模型。")
-                }
+                AppLogger.log("OpenAI stream non-2xx status=\(httpResponse.statusCode) model=\(model) body=\(detail.prefix(400))")
                 throw AppError.aiRequestFailed(detail)
             }
 
@@ -106,10 +97,7 @@ struct OpenAICompatibleClient {
 
             let result = fullText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !result.isEmpty else {
-                AppLogger.log("OpenAI stream empty result model=\(model) vision=\(isVisionRequest)")
-                if isVisionRequest {
-                    throw AppError.visionModelLikelyUnsupported(model)
-                }
+                AppLogger.log("OpenAI stream empty result model=\(model)")
                 throw AppError.emptyTranslation
             }
             return result
