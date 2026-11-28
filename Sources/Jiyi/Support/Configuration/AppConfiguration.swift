@@ -42,6 +42,8 @@ struct AppConfiguration: Codable, Equatable {
     var baseURL: String
     var apiKey: String
     var textModel: String
+    /// Decides how `textModel` is prompted and parsed; see `AIModelKind`.
+    var aiModelKind: AIModelKind
     var screenshotModel: String
     var targetLanguage: String
     /// Used instead of `targetLanguage` when the source is already in the
@@ -110,6 +112,7 @@ struct AppConfiguration: Codable, Equatable {
         baseURL: String,
         apiKey: String,
         textModel: String,
+        aiModelKind: AIModelKind = .general,
         screenshotModel: String,
         targetLanguage: String,
         secondaryTargetLanguage: String = "",
@@ -148,6 +151,7 @@ struct AppConfiguration: Codable, Equatable {
         self.baseURL = baseURL
         self.apiKey = apiKey
         self.textModel = textModel
+        self.aiModelKind = aiModelKind
         self.screenshotModel = screenshotModel
         self.targetLanguage = targetLanguage
         self.secondaryTargetLanguage = secondaryTargetLanguage
@@ -238,6 +242,8 @@ struct AppConfiguration: Codable, Equatable {
         baseURL = try container.decodeIfPresent(String.self, forKey: .baseURL) ?? defaults.baseURL
         apiKey = try container.decodeIfPresent(String.self, forKey: .apiKey) ?? defaults.apiKey
         textModel = try container.decodeIfPresent(String.self, forKey: .textModel) ?? defaults.textModel
+        // `try?`: a kind this build doesn't know falls back instead of failing the configuration.
+        aiModelKind = (try? container.decodeIfPresent(AIModelKind.self, forKey: .aiModelKind)) ?? defaults.aiModelKind
         screenshotModel = try container.decodeIfPresent(String.self, forKey: .screenshotModel) ?? defaults.screenshotModel
         targetLanguage = try container.decodeIfPresent(String.self, forKey: .targetLanguage) ?? defaults.targetLanguage
         secondaryTargetLanguage = try container.decodeIfPresent(String.self, forKey: .secondaryTargetLanguage) ?? defaults.secondaryTargetLanguage

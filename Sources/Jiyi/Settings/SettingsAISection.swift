@@ -49,6 +49,8 @@ struct SettingsAISection: View {
                     onChange: debouncedSave
                 )
                 SettingsRowDivider()
+                modelKindRow
+                SettingsRowDivider()
                 SettingsTextRow(
                     title: L.pick("Screenshot Model", "截图模型"),
                     text: $draft.screenshotModel,
@@ -67,6 +69,8 @@ struct SettingsAISection: View {
                     isOn: $draft.phoneticEnabled,
                     onChange: save
                 )
+                .opacity(generalOnly)
+                .disabled(isTranslationOnly)
                 SettingsRowDivider()
                 SettingsToggleRow(
                     title: L.pick("Smart Explanation", "智能注释"),
@@ -74,6 +78,8 @@ struct SettingsAISection: View {
                     isOn: $draft.smartExplanationEnabled,
                     onChange: save
                 )
+                .opacity(generalOnly)
+                .disabled(isTranslationOnly)
                 SettingsRowDivider()
                 SettingsToggleRow(
                     title: L.pick("Expand Explanation by Default", "注释默认展开"),
@@ -81,12 +87,15 @@ struct SettingsAISection: View {
                     isOn: $draft.smartExplanationExpandedByDefault,
                     onChange: save
                 )
-                .opacity(draft.smartExplanationEnabled ? 1 : SettingsStyle.disabledOpacity)
-                .disabled(!draft.smartExplanationEnabled)
+                .opacity(draft.smartExplanationEnabled && !isTranslationOnly ? 1 : SettingsStyle.disabledOpacity)
+                .disabled(!draft.smartExplanationEnabled || isTranslationOnly)
                 SettingsRowDivider()
+                // Screenshot AI still uses the system prompt, so it stays editable.
                 promptRow(.system)
                 SettingsRowDivider()
                 promptRow(.explanation)
+                    .opacity(generalOnly)
+                    .disabled(isTranslationOnly)
             }
         }
         .sheet(item: $editingPrompt) { prompt in
@@ -133,6 +142,31 @@ struct SettingsAISection: View {
         .accessibilityValue(expanded ? L.pick("Expanded", "已展开") : L.pick("Collapsed", "已收起"))
         .accessibilityIdentifier("settings.ai.disclosure")
     }
+
+    /// Tells a general LLM from a translation-only model; the subtitle says
+    /// what the choice changes.
+    private var modelKindRow: some View {
+        SettingsRow(
+            title: L.pick("Model Type", "模型类型"),
+            subtitle: isTranslationOnly
+                ? L.pick("Translation only, e.g. Index-Translate", "只返回译文，如 Index-Translate")
+                : L.pick("With phonetics and explanations, e.g. GPT", "支持音标和注释，如 GPT"),
+            id: "settings.ai.modelKind"
+        ) {
+            Picker(L.pick("Model Type", "模型类型"), selection: $draft.aiModelKind) {
+                Text(L.pick("General LLM", "通用大模型")).tag(AIModelKind.general)
+                Text(L.pick("Translation-Only", "翻译专用模型")).tag(AIModelKind.translationOnly)
+            }
+            .labelsHidden()
+            .frame(width: SettingsStyle.pickerWidth)
+            .onChange(of: draft.aiModelKind) { save() }
+        }
+    }
+
+    private var isTranslationOnly: Bool { draft.aiModelKind == .translationOnly }
+
+    /// Opacity for rows only a general LLM honours.
+    private var generalOnly: Double { isTranslationOnly ? SettingsStyle.disabledOpacity : 1 }
 
     /// Endpoint host and model, so the folded row still says what AI uses.
     private var summary: String {

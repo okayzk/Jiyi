@@ -105,15 +105,13 @@ final class TranslationCache: ObservableObject {
     /// behaviour so flipping them invalidates the cached output.
     static func makeAIKey(text: String, configuration: AppConfiguration) -> String {
         let normalized = normalize(text)
-        return [
-            "v2",
-            "ai",
-            configuration.textModel,
-            configuration.targetLanguage,
-            configuration.phoneticEnabled ? "p1" : "p0",
-            configuration.smartExplanationEnabled ? "e1" : "e0",
-            normalized
-        ].joined(separator: "|")
+        // A translation-only answer has no phonetic or explanation, so those
+        // switches don't split it; general keys keep their earlier shape.
+        let options = configuration.aiModelKind == .translationOnly
+            ? ["plain"]
+            : [configuration.phoneticEnabled ? "p1" : "p0", configuration.smartExplanationEnabled ? "e1" : "e0"]
+        return (["v2", "ai", configuration.textModel, configuration.targetLanguage] + options + [normalized])
+            .joined(separator: "|")
     }
 
     /// Cache key for a single API provider segment.

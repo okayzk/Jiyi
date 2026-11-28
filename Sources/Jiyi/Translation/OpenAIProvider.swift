@@ -32,21 +32,36 @@ struct OpenAIProvider: TranslationProvider {
                     return
                 }
 
-                let request = buildPromptRequest(for: text)
-                AppLogger.log("openai prompt phonetic=\(request.includePhonetic) explanation=\(request.includeDescription) text='\(text.prefix(60))'")
+                // Translation-only models ignore the tagged protocol, so they
+                // get their own one-line prompt and a plain-text parse.
+                let translationOnly = configuration.aiModelKind == .translationOnly
+                let messages: [ChatMessage]
+                let parse: @Sendable (String) -> TranslationOutput
+                if translationOnly {
+                    AppLogger.log("openai prompt kind=translationOnly text='\(text.prefix(60))'")
+                    messages = [.text(role: "user", content: translationOnlyPrompt(for: text))]
+                    parse = { Self.parseTranslationOnly($0, source: text) }
+                } else {
+                    let request = buildPromptRequest(for: text)
+                    AppLogger.log("openai prompt phonetic=\(request.includePhonetic) explanation=\(request.includeDescription) text='\(text.prefix(60))'")
+                    messages = [
+                        .text(role: "system", content: request.systemContent),
+                        .text(role: "user", content: request.userContent)
+                    ]
+                    parse = TranslationOutputParser.parse
+                }
 
                 let client = OpenAICompatibleClient(configuration: configuration)
                 var accumulated = ""
                 do {
                     let final = try await client.stream(
                         model: model,
-                        messages: [
-                            .text(role: "system", content: request.systemContent),
-                            .text(role: "user", content: request.userContent)
-                        ],
+                        messages: messages,
+                        // Translation-only models are published with greedy decoding.
+                        temperature: translationOnly ? 0 : 0.2,
                         onDelta: { delta in
                             accumulated += delta
-                            let parsed = TranslationOutputParser.parse(accumulated)
+                            let parsed = parse(accumulated)
                             continuation.yield(TranslationProviderEmission(
                                 output: parsed,
                                 raw: accumulated,
@@ -58,7 +73,7 @@ struct OpenAIProvider: TranslationProvider {
                     // final parse so the terminal output reflects any
                     // closing tags that arrived in the same SSE frame as
                     // [DONE].
-                    let parsed = TranslationOutputParser.parse(final)
+                    let parsed = parse(final)
                     continuation.yield(TranslationProviderEmission(
                         output: parsed,
                         raw: final,

@@ -27,9 +27,10 @@ struct OpenAICompatibleClient {
     func stream(
         model: String,
         messages: [ChatMessage],
+        temperature: Double = 0.2,
         onDelta: @escaping @MainActor (String) -> Void
     ) async throws -> String {
-        let request = try makeRequest(model: model, messages: messages, stream: true)
+        let request = try makeRequest(model: model, messages: messages, temperature: temperature, stream: true)
         let isVisionRequest = messages.contains { message in
             if case .parts(let parts) = message.content {
                 return parts.contains { if case .imageURL = $0 { return true } else { return false } }
@@ -121,7 +122,7 @@ struct OpenAICompatibleClient {
         }
     }
 
-    private func makeRequest(model: String, messages: [ChatMessage], stream: Bool) throws -> URLRequest {
+    private func makeRequest(model: String, messages: [ChatMessage], temperature: Double, stream: Bool) throws -> URLRequest {
         guard let url = configuration.chatCompletionsURL else {
             throw AppError.invalidAIBaseURL(configuration.baseURL)
         }
@@ -140,7 +141,7 @@ struct OpenAICompatibleClient {
             ChatCompletionRequest(
                 model: model,
                 messages: messages,
-                temperature: 0.2,
+                temperature: temperature,
                 stream: stream
             )
         )
