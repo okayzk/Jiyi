@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import AppKit
 import Combine
 import Foundation

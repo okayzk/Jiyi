@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Rejoins visual line wraps inside a paragraph before translation.

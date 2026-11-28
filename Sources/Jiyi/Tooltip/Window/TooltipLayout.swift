@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import SwiftUI
 
 /// Carries the maximum height the tooltip's scrollable content can occupy.

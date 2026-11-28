@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import SwiftUI
 
 /// Switch row. The title doubles as the switch's accessibility label, so

@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Width rules used by both the live tooltip and pinned notes.

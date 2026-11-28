@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Whether the provider is "AI" (rich, configurable, model-bound) or "API"

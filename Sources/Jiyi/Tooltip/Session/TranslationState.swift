@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Top-level translation state — the single source of truth the tooltip and

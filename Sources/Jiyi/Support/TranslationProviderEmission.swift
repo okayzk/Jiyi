@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Single emission of a `TranslationProvider.translate(...)` stream.

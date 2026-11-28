@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import SwiftUI
 
 /// One service's result, in one of two forms:

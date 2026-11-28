@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import SwiftUI
 
 /// Translation: target languages, every service in one ordered list, the AI

@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Per-segment lifecycle state. AI hits `.streaming(...)` between `.loading`

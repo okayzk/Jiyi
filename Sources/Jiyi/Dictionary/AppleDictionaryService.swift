@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Offline fallback backed by macOS's own dictionaries.

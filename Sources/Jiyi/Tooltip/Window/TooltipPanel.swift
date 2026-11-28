@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import AppKit
 
 /// The window behind the live tooltip and pinned notes. Borderless,

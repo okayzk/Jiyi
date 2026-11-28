@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import SwiftUI
 
 /// Every icon button in the tooltip: a quiet glyph that brightens and gains

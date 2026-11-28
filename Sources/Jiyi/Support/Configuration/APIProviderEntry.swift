@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Persisted enablement / ordering for a single API provider (Google,

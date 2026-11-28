@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Where a result shown from the cache came from.

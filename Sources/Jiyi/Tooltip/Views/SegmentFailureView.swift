@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import SwiftUI
 
 /// A failed result row: what went wrong, and the detail when there is one.

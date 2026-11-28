@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Local persistent cache for successful text translations.

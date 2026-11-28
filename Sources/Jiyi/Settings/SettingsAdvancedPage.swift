@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import SwiftUI
 
 /// Advanced: screenshot OCR, the translation cache with its stats, and

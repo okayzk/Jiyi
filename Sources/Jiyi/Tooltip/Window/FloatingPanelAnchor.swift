@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import AppKit
 
 /// Where the live tooltip opens.

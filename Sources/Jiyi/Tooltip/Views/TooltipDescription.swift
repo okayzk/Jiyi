@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import SwiftUI
 
 /// Indented explanation block with an accent-coloured leading bar.

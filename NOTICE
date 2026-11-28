@@ -1,12 +1,15 @@
-Jiyi
-====
+Targo
+=====
 
 Copyright 2026 itaober
 Copyright 2026 okayzk (modifications)
+Modified by Targo contributors.
+
+Original additions and modifications by okayzk are licensed under MIT (see LICENSE).
 
 This product includes software developed by itaober
 (https://github.com/itaober/atst), licensed under the Apache License,
-Version 2.0 (see LICENSE).
+Version 2.0 (see LICENSE-APACHE).
 
 This repository is a derivative work. The original architecture and the core
 translation pipeline belong to the original author. Files in this repository
@@ -22,6 +25,7 @@ Substantial modifications in this repository:
   - PopClip extension and the jiyi://translate URL scheme
   - Manual input translation and reverse (secondary target language)
   - Result typography and tooltip layout rework
+  - Replacement artwork: docs/icon.png and PopClip-plugin/Targo.popclipext/icon.png
 
 Third-party software:
 

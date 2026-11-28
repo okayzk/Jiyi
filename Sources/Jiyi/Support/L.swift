@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Bilingual string helper. We default to English everywhere and only fall back

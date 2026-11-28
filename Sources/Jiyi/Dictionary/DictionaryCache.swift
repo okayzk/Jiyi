@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Persistent cache for dictionary entries. Kept separate from

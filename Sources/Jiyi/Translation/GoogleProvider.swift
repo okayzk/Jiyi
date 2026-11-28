@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Unofficial Google translate-pa endpoint adapter. Same one used by the

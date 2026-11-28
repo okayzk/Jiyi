@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Per-provider segment carrying everything the UI needs to render one row.

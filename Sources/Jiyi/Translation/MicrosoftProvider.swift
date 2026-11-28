@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Unofficial Microsoft Edge translator adapter.

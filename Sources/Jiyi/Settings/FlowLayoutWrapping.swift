@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import SwiftUI
 
 /// Lightweight flow layout (wrap-to-next-line) used by the OCR language

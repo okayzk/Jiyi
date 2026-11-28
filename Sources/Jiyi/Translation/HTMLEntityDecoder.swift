@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Tiny HTML entity decoder. Google's translate-pa endpoint returns

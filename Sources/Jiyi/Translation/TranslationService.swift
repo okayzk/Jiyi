@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// The translation feature's entry for other features (joined by

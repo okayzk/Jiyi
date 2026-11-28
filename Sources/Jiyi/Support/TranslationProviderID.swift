@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Stable identifier for a translation provider. Doubles as a cache key

@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import SwiftUI
 
 /// Smoothly animates an inline section from height `0` to its measured

@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import SwiftUI
 
 /// Small removable pill used to display selected OCR languages. Reads as a

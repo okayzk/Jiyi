@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import SwiftUI
 
 /// Permission status row (Accessibility / Screen Recording). Granted shows

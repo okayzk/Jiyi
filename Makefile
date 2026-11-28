@@ -1,3 +1,4 @@
+# Modified by Targo contributors.
 .PHONY: build test check
 
 # Development build for this Mac, at build/<NAME>.app (Scripts/build.sh).

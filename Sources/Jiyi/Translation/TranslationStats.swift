@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Per-day translation event counter with two parallel counters:

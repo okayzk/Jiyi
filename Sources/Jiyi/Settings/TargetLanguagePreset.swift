@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 /// Curated list of common translation targets. Providers accept any of
 /// these strings; `LanguageCode.bcp47` maps each to the right BCP-47 code.
 enum TargetLanguagePreset {

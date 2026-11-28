@@ -1,3 +1,4 @@
+// Modified by Targo contributors.
 import Foundation
 
 /// Snapshot of all text segments for a single translation. Stored inside
