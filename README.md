@@ -13,7 +13,7 @@
   <a href="https://github.com/okayzk/Jiyi/releases"><img src="https://img.shields.io/github/v/tag/okayzk/Jiyi?label=version&style=flat-square" alt="Version"></a>
   <img src="https://img.shields.io/badge/macOS-15%2B-black?style=flat-square&logo=apple" alt="macOS 15+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT%20%2B%20Apache--2.0-blue.svg?style=flat-square" alt="MIT and Apache 2.0"></a>
-  <p><sub>Also by okayzk: <a href="https://github.com/okayzk/Kamira">Kamira</a>, a light screenshot and screen-recording app for macOS.</sub></p>
+  <p><sub>Also by okayzk: <a href="https://github.com/okayzk/Kamira">Kamira</a>, a light screenshot and screen-recording app for macOS. Targo's screenshots were taken by AI, using Kamira on its own.</sub></p>
 </div>
 
 <p align="center">
@@ -51,9 +51,18 @@ Every release uses the same certificate, so updates keep your permissions.
 
 ## Features
 
-<p align="center">
-  <img src="docs/en/dictionary.webp" alt="A dictionary card for ephemeral: UK and US phonetics, senses by part of speech and an example" width="494" />
-</p>
+<table>
+<tr>
+  <td width="50%" align="center" valign="top">
+    <img src="docs/en/services.webp" alt="The translation window unfolded: the main result, then Microsoft and DeepL below it" width="380" /><br/>
+    <sub><b>Several services</b><br/>The other results unfold below the main one.</sub>
+  </td>
+  <td width="50%" align="center" valign="top">
+    <img src="docs/en/dictionary.webp" alt="A dictionary card for ephemeral: UK and US phonetics, senses by part of speech and an example" width="380" /><br/>
+    <sub><b>Dictionary</b><br/>Words and short phrases get phonetics, senses and examples.</sub>
+  </td>
+</tr>
+</table>
 
 - **Selection**: `⌥D` translates the selection; with nothing selected, it opens a box to type or paste into.
 - **Screenshots**: `⌥S`, drag over text; it is recognised on your Mac and translated like a selection.

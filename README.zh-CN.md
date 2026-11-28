@@ -13,7 +13,7 @@
   <a href="https://github.com/okayzk/Jiyi/releases"><img src="https://img.shields.io/github/v/tag/okayzk/Jiyi?label=version&style=flat-square" alt="版本"></a>
   <img src="https://img.shields.io/badge/macOS-15%2B-black?style=flat-square&logo=apple" alt="macOS 15+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT%20%2B%20Apache--2.0-blue.svg?style=flat-square" alt="MIT 与 Apache 2.0"></a>
-  <p><sub>同一作者的另一款 App：<a href="https://github.com/okayzk/Kamira">Kamira</a>，轻量的 macOS 截图与录屏工具。</sub></p>
+  <p><sub>同一作者的另一款 App：<a href="https://github.com/okayzk/Kamira">Kamira</a>，轻量的 macOS 截图与录屏工具。寄译的截图都是 AI 使用 Kamira 自主拍摄的。</sub></p>
 </div>
 
 <p align="center">
@@ -51,9 +51,18 @@ xattr -dr com.apple.quarantine /Applications/Targo.app
 
 ## 功能
 
-<p align="center">
-  <img src="docs/zh-Hans/dictionary.webp" alt="ephemeral 的词典卡片：英美音标、按词性分组的释义和例句" width="494" />
-</p>
+<table>
+<tr>
+  <td width="50%" align="center" valign="top">
+    <img src="docs/zh-Hans/services.webp" alt="展开的翻译窗口：主结果下方是 Microsoft 和 DeepL 的结果" width="420" /><br/>
+    <sub><b>多个服务</b><br/>其他结果在主结果下方展开。</sub>
+  </td>
+  <td width="50%" align="center" valign="top">
+    <img src="docs/zh-Hans/dictionary.webp" alt="ephemeral 的词典卡片：英美音标、按词性分组的释义和例句" width="340" /><br/>
+    <sub><b>词典</b><br/>单词和短语显示音标、释义和例句。</sub>
+  </td>
+</tr>
+</table>
 
 - **划词翻译**：`⌥D` 翻译选中的文字；没有选中时，弹出输入框，可以直接输入或粘贴。
 - **截图翻译**：按 `⌥S` 框选文字，在本机识别后像划词一样翻译。
