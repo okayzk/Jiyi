@@ -4,6 +4,16 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
   <channel>
     <title>Targo</title>
     <item>
+      <title>v0.1.1 Lite</title>
+      <pubDate>Sun, 29 Nov 2026 16:51:19 GMT</pubDate>
+      <sparkle:version>2</sparkle:version>
+      <sparkle:shortVersionString>0.1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <link>https://github.com/okayzk/Targo/releases/tag/v0.1.1</link>
+      <description>&lt;h3&gt;Changelog&lt;/h3&gt;&lt;ol&gt;&lt;li&gt;&lt;b&gt;Lighter on Memory&lt;/b&gt;: Screenshot text is now recognised in a short-lived helper, so Targo stays around 40 MB instead of climbing past 170 MB after a while.&lt;/li&gt;&lt;/ol&gt;&lt;h3&gt;更新日志&lt;/h3&gt;&lt;ol&gt;&lt;li&gt;&lt;b&gt;更省内存&lt;/b&gt;：截图里的文字改由一个用完即退出的小进程识别，寄译用久了也稳定在 40 MB 左右，不再涨到 170 MB 以上。&lt;/li&gt;&lt;/ol&gt;</description>
+      <enclosure url="https://github.com/okayzk/Targo/releases/download/v0.1.1/Targo.zip" length="5588197" type="application/octet-stream" sparkle:edSignature="BuU8e3UXhGHMmZJFVXs3xchSuiHJScYBm8r9Dm4RhOoAGTefjhXQD5H//bUATEen51n6s1rZV0oYAq2ARpifBw=="></enclosure>
+    </item>
+    <item>
       <title>v0.1.0 Ji</title>
       <pubDate>Sat, 28 Nov 2026 13:39:07 GMT</pubDate>
       <sparkle:version>1</sparkle:version>
@@ -15,6 +25,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: Rr9lVaVkqXPXWuVpGGuFlYnxZIRe5jirmfGqm9OuRQKPTMsizSpxR+SeerEhqpw3+6IptqT4K1mKpbEVTXNIBA==
-length: 4818
+edSignature: p4yaBH7AiL8ZMI0zeXQMXSJ3NlQr6RoAWwa4kat3tJG4IWAS2RwPKOQiCOS9mhM1fuhviLl6TQA51o5Fuyf+Cg==
+length: 5971
 -->
