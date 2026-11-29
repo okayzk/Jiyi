@@ -1,15 +1,10 @@
 // Modified by Targo contributors.
 import Foundation
-import AppKit
-import Vision
 
-/// On-device text recognition for screenshot translation.
-///
-/// Wraps `VNRecognizeTextRequest` with an async/throws API. Runs on the
-/// Neural Engine on Apple Silicon, ~100-300ms for typical screen regions,
-/// fully offline, no token cost. Result quality is excellent on printed
-/// text (web / IDE / PDF screenshots), middling on handwriting / stylized
-/// fonts — see the comment on `recognize(...)` for fallback strategy.
+/// On-device text recognition for screenshot translation, run by a helper process
+/// (`TextRecognizer`) that exits after each reading, so the app keeps none of Vision's
+/// memory. A reading takes about 0.3 s including the helper's start.
+@MainActor
 enum VisionOCRService {
     /// Default recognition languages (BCP-47), tuned for the typical Targo
     /// user: simplified Chinese, English, Japanese. Users can extend the
@@ -17,113 +12,92 @@ enum VisionOCRService {
     /// when text is ambiguous.
     static let defaultLanguages: [String] = ["zh-Hans", "en-US", "ja-JP"]
 
-    /// Run OCR on a PNG/JPEG image. Returns the recognised text, with each
-    /// detected line joined by `\n`. Returns an empty string if Vision
-    /// found nothing.
-    ///
-    /// - Parameters:
-    ///   - imageData: raw PNG or JPEG bytes (whatever the screenshot file
-    ///     contains). Vision auto-detects format.
-    ///   - languages: BCP-47 codes; falls back to `defaultLanguages` if
-    ///     empty.
-    static func recognize(
-        imageData: Data,
-        languages: [String]
-    ) async throws -> String {
-        let activeLanguages = languages.isEmpty ? defaultLanguages : languages
+    private static var warmUp: Process?
+    private static var warmedLanguages: [String]?
+
+    /// The text in the image file, soft-wrapped lines merged into paragraphs; empty when
+    /// Vision found none. Cancelling the task stops the helper.
+    static func recognize(imageAt url: URL, languages: [String]) async throws -> String {
+        let languages = languages.isEmpty ? defaultLanguages : languages
+        // A reader started beside a running warm-up compiles the models again and
+        // finishes after it (Kamira measured 52 s against 42 s).
+        if let warmUp, warmUp.isRunning {
+            AppLogger.log("vision ocr waiting for warm-up")
+            await waitForExit(warmUp)
+        }
+        try Task.checkCancellation()
+
         let started = Date()
-        return try await withCheckedThrowingContinuation { continuation in
-            // Hop off the calling actor — Vision blocks the calling thread
-            // during inference. The Neural Engine runs in a separate
-            // process, but we still don't want to block the main actor
-            // while we wait for the request to issue.
-            Task.detached(priority: .userInitiated) {
+        let helper = Process()
+        let output = Pipe()
+        helper.executableURL = Bundle.main.executableURL
+        helper.arguments = [TextRecognizer.readArgument, url.path, languages.joined(separator: ",")]
+        helper.standardOutput = output
+        helper.standardError = FileHandle.nullDevice
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
                 do {
-                    let text = try Self.runRequest(imageData: imageData, languages: activeLanguages)
-                    let ms = Int(Date().timeIntervalSince(started) * 1000)
-                    AppLogger.log("vision ocr ok latencyMs=\(ms) chars=\(text.count) langs=\(activeLanguages.joined(separator: ","))")
-                    continuation.resume(returning: text)
+                    try helper.run()
                 } catch {
-                    AppLogger.log("vision ocr failed: \(error.localizedDescription)")
+                    AppLogger.log("vision ocr helper failed to start: \(error.localizedDescription)")
                     continuation.resume(throwing: error)
+                    return
+                }
+                // Read while the helper runs: a long text would otherwise fill the pipe
+                // and stall it.
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let data = output.fileHandleForReading.readDataToEndOfFile()
+                    helper.waitUntilExit()
+                    let ms = Int(Date().timeIntervalSince(started) * 1000)
+                    guard helper.terminationStatus == 0 else {
+                        AppLogger.log("vision ocr failed status=\(helper.terminationStatus) latencyMs=\(ms)")
+                        continuation.resume(throwing: AppError.noScreenshotText)
+                        return
+                    }
+                    let text = String(decoding: data, as: UTF8.self)
+                    AppLogger.log("vision ocr ok latencyMs=\(ms) chars=\(text.count) langs=\(languages.joined(separator: ","))")
+                    continuation.resume(returning: text)
                 }
             }
+        } onCancel: {
+            // `terminate()` raises on a helper that hasn't started.
+            if helper.isRunning { helper.terminate() }
         }
     }
 
-    /// Prewarm by running OCR against a tiny blank image so Vision loads
-    /// its model into memory before the user fires the real hotkey. Saves
-    /// ~150-250ms on the very first invocation. Idempotent.
-    static func prewarm() {
-        Task.detached(priority: .utility) {
-            guard let data = makeBlankImageData() else { return }
-            _ = try? Self.runRequest(imageData: data, languages: defaultLanguages)
-            AppLogger.log("vision ocr prewarmed")
+    /// Has the system compile the recogniser's models for these languages, in a helper
+    /// that exits, so the first reading doesn't wait for it: 30 to 50 s on a new Mac,
+    /// after a macOS update or a change of signature; a quarter of a second when the
+    /// system's copy on disk is current. Once per language list per run.
+    static func prewarm(languages: [String]) {
+        let languages = languages.isEmpty ? defaultLanguages : languages
+        guard languages != warmedLanguages else { return }
+        let started = Date()
+        let helper = Process()
+        helper.executableURL = Bundle.main.executableURL
+        helper.arguments = [TextRecognizer.warmUpArgument, languages.joined(separator: ",")]
+        helper.standardOutput = FileHandle.nullDevice
+        helper.standardError = FileHandle.nullDevice
+        helper.terminationHandler = { process in
+            let ms = Int(Date().timeIntervalSince(started) * 1000)
+            AppLogger.log("vision ocr warmed status=\(process.terminationStatus) latencyMs=\(ms)")
         }
+        do {
+            try helper.run()
+        } catch {
+            AppLogger.log("vision ocr warm-up failed to start: \(error.localizedDescription)")
+            return
+        }
+        warmUp = helper
+        warmedLanguages = languages
     }
 
-    // MARK: - Internals
-
-    private static func runRequest(imageData: Data, languages: [String]) throws -> String {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = true
-        request.recognitionLanguages = languages
-
-        let handler = VNImageRequestHandler(data: imageData, options: [:])
-        try handler.perform([request])
-        let observations = (request.results ?? [])
-        return paragraphs(from: observations).trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    /// Vision emits one observation per visual line. Lines that are just
-    /// soft-wrapped inside a paragraph get merged so the translators see
-    /// whole sentences (Google / Microsoft translate line by line, and a
-    /// wrapped paragraph fed as fragments comes back as fragments). A
-    /// paragraph break — kept as a blank line — is inferred from a
-    /// vertical gap wider than the line height, a left-edge shift (list
-    /// items, headings, indent changes), or a bullet / numbering marker.
-    private static func paragraphs(from observations: [VNRecognizedTextObservation]) -> String {
-        struct Line { let text: String; let box: CGRect }
-        let lines: [Line] = observations
-            .compactMap { obs in
-                guard let text = obs.topCandidates(1).first?.string else { return nil }
-                return Line(text: text, box: obs.boundingBox)
-            }
-            .sorted { $0.box.maxY > $1.box.maxY }  // Vision boxes are bottom-left origin; top of screen first
-
-        var result = ""
-        var previous: Line?
-        for line in lines {
-            defer { previous = line }
-            guard let prev = previous else {
-                result = line.text
-                continue
-            }
-            let lineHeight = max(prev.box.height, line.box.height)
-            let gap = prev.box.minY - line.box.maxY
-            let indentShift = abs(prev.box.minX - line.box.minX)
-            let startsBlock = line.text.range(of: #"^\s*([•·\-\*–—]|\d+[.、)])\s"#, options: .regularExpression) != nil
-            if gap > lineHeight * 0.8 || indentShift > 0.05 || startsBlock {
-                result += "\n\n" + line.text
-            } else {
-                result += TextReflow.joiner(between: prev.text, and: line.text) + line.text
+    private static func waitForExit(_ process: Process) async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                process.waitUntilExit()
+                continuation.resume()
             }
         }
-        return result
-    }
-
-    /// 16×16 transparent PNG — small enough that Vision returns instantly
-    /// but still triggers the model load + JIT path we want pre-warmed.
-    private static func makeBlankImageData() -> Data? {
-        let size = NSSize(width: 16, height: 16)
-        let image = NSImage(size: size)
-        image.lockFocus()
-        NSColor.clear.set()
-        NSRect(origin: .zero, size: size).fill()
-        image.unlockFocus()
-        guard let tiff = image.tiffRepresentation,
-              let rep = NSBitmapImageRep(data: tiff) else { return nil }
-        return rep.representation(using: .png, properties: [:])
     }
 }

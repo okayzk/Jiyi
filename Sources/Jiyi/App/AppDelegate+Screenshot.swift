@@ -48,7 +48,7 @@ extension AppDelegate {
         let text: String
         do {
             text = try await VisionOCRService.recognize(
-                imageData: capture.imageData,
+                imageAt: URL(fileURLWithPath: capture.savedPath),
                 languages: settingsStore.configuration.ocrLanguages
             )
         } catch {
@@ -58,10 +58,9 @@ extension AppDelegate {
             return
         }
 
-        // OCR call returned. The detached Task inside VisionOCRService
-        // doesn't honour outer cancellation, so re-check here before we
-        // mutate any state — a newer screenshot may already have replaced
-        // ours and we don't want stale text leaking through.
+        // OCR call returned. A newer screenshot may already have replaced
+        // ours, so re-check before we mutate any state — we don't want
+        // stale text leaking through.
         if Task.isCancelled {
             AppLogger.log("ocr completed but task cancelled, discarding result")
             return

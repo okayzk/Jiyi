@@ -149,9 +149,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Prewarm every enabled provider's underlying HTTP host. Each one
     /// dedupes pooled URLSession connections on its own, so calling more
     /// than we need is cheap. Disabled providers are skipped to avoid
-    /// pinging hosts the user doesn't want contacted. Also pre-warms
-    /// Vision OCR's model load when the user has the OCR mode on, so the
-    /// first screenshot translation doesn't pay the ~200ms cold-start.
+    /// pinging hosts the user doesn't want contacted. Also has the system
+    /// compile Vision's models once per OCR language list, in a helper.
     private func prewarmAllProviders(_ configuration: AppConfiguration) {
         lastPrewarmAt = Date()
         if configuration.aiEnabled {
@@ -169,7 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 break
             }
         }
-        VisionOCRService.prewarm()
+        VisionOCRService.prewarm(languages: configuration.ocrLanguages)
     }
 
     private var lastPrewarmAt: Date = .distantPast
