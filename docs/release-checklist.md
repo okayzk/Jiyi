@@ -71,3 +71,4 @@ When a release fixes a bug that is not on this list, add its reproduction here i
 
 1. `footprint <pid>` just after launch, and again after using every feature once: the numbers are what this project allows.
 2. No helper process is left running afterwards.
+3. After five screenshot translations, `footprint <pid>` stays under 80 MB and its `phys_footprint_peak` under 100 MB: Vision runs only in `Targo --ocr` helpers, which exit.

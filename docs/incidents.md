@@ -22,3 +22,4 @@ A catcher is the name of a test, a tracked file path, or the name of a workflow 
 
 | ID | Reported | Symptom | Introduced | Fixed | Layer | Caught by |
 |---|---|---|---|---|---|---|
+| J-01 | 2026-11-29 | Memory rose from 50 MB to over 170 MB with use: Vision OCR kept about 80 MB in the app after each reading, and its prewarm ran again on settings changes and every two minutes on ⌥. | b38d24f | 1563bf9 | hand-test | `docs/release-checklist.md` |
